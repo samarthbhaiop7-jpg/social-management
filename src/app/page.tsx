@@ -1,684 +1,1325 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-  Sparkles,
   ArrowRight,
+  ChevronDown,
+  Menu,
+  X,
   TrendingUp,
+  Wand2,
   Share2,
   Calendar,
-  Layers,
-  Zap,
-  CheckCircle2,
-  ShieldCheck,
-  ChevronDown,
-  Globe2,
-  Play,
-  BarChart3,
+  Sparkles,
   Check,
+  CheckCircle2,
+  Layers,
+  Globe2,
+  Clock,
+  ShieldCheck,
+  Zap,
 } from 'lucide-react';
 import {
-  InstagramIcon as Instagram,
-  TwitterIcon as Twitter,
-  LinkedInIcon as Linkedin,
-  YouTubeIcon as Youtube,
+  InstagramIcon,
+  TwitterIcon,
+  LinkedInIcon,
+  YouTubeIcon,
+  TikTokIcon,
+  FacebookIcon,
+  PinterestIcon,
+  ThreadsIcon,
+  BlueskyIcon,
 } from '@/components/icons/PlatformIcons';
 
-export default function LandingPage() {
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
+// Custom Geometric Brand Logo Symbol
+function TrendPostLogo({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+    >
+      <rect width="32" height="32" rx="9" fill="#183D32" />
+      {/* Central Channel Hub */}
+      <circle cx="16" cy="16" r="3.2" fill="#B8F0C8" />
+      {/* Radiating Connected Platform Nodes */}
+      <circle cx="8" cy="11" r="2.2" fill="#FFFFFF" fillOpacity="0.9" />
+      <circle cx="24" cy="11" r="2.2" fill="#FFFFFF" fillOpacity="0.9" />
+      <circle cx="8" cy="21" r="2.2" fill="#FFFFFF" fillOpacity="0.9" />
+      <circle cx="24" cy="21" r="2.2" fill="#FFFFFF" fillOpacity="0.9" />
+      {/* Subtle connection pathways */}
+      <path
+        d="M9.8 12.2L13.8 14.8M22.2 12.2L18.2 14.8M9.8 19.8L13.8 17.2M22.2 19.8L18.2 17.2"
+        stroke="#B8F0C8"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
-  const toggleFaq = (index: number) => {
-    setOpenFaq(openFaq === index ? null : index);
+interface FloatingIconConfig {
+  id: string;
+  name: string;
+  icon: React.ReactNode;
+  bg: string;
+  border: string;
+  textColor: string;
+  baseX: number; // percentage from center
+  baseY: number; // percentage from center
+  factorX: number;
+  factorY: number;
+  rotateBase: number;
+  rotateFactor: number;
+  floatClass: string;
+}
+
+export default function LandingPage() {
+  const router = useRouter();
+
+  // Navigation State
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+
+  // Email input state
+  const [emailInput, setEmailInput] = useState('');
+
+  // Hero Parallax Setup
+  const heroRef = useRef<HTMLDivElement>(null);
+  const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
+  const [lerpedPos, setLerpedPos] = useState({ x: 0, y: 0 });
+  const animFrameRef = useRef<number | null>(null);
+
+  // Toggle Dropdown
+  const handleDropdownToggle = (menu: string) => {
+    setActiveDropdown((prev) => (prev === menu ? null : menu));
   };
 
-  const platforms = [
-    { name: 'Instagram', icon: '📸', color: 'from-pink-500 to-purple-500' },
-    { name: 'X / Twitter', icon: '𝕏', color: 'from-slate-700 to-slate-900' },
-    { name: 'YouTube', icon: '▶️', color: 'from-red-500 to-red-700' },
-    { name: 'TikTok', icon: '🎵', color: 'from-cyan-400 to-pink-500' },
-    { name: 'LinkedIn', icon: '💼', color: 'from-blue-600 to-blue-800' },
-    { name: 'Facebook', icon: '📘', color: 'from-blue-500 to-blue-700' },
-    { name: 'Pinterest', icon: '📌', color: 'from-rose-500 to-red-600' },
+  // Close dropdown on click outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest('[data-dropdown-container]')) {
+        setActiveDropdown(null);
+      }
+    };
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, []);
+
+  // Parallax Spring/Lerp Loop
+  useEffect(() => {
+    let currentX = 0;
+    let currentY = 0;
+
+    const animate = () => {
+      // Smooth interpolation (lerp factor 0.08)
+      currentX += (cursorPos.x - currentX) * 0.08;
+      currentY += (cursorPos.y - currentY) * 0.08;
+      setLerpedPos({ x: currentX, y: currentY });
+      animFrameRef.current = requestAnimationFrame(animate);
+    };
+
+    animFrameRef.current = requestAnimationFrame(animate);
+
+    return () => {
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+    };
+  }, [cursorPos]);
+
+  // Mouse move handler for hero
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!heroRef.current) return;
+    const rect = heroRef.current.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    // Normalize between -1 and 1
+    const normX = (e.clientX - centerX) / (rect.width / 2);
+    const normY = (e.clientY - centerY) / (rect.height / 2);
+    setCursorPos({ x: Math.max(-1, Math.min(1, normX)), y: Math.max(-1, Math.min(1, normY)) });
+  };
+
+  const handleHeroMouseLeave = () => {
+    setCursorPos({ x: 0, y: 0 });
+  };
+
+  // Email form submit
+  const handleEmailSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (emailInput.trim()) {
+      router.push(`/auth/signup?email=${encodeURIComponent(emailInput.trim())}`);
+    } else {
+      router.push('/auth/signup');
+    }
+  };
+
+  // Constellation of 9 platforms around the hero headline & signup
+  const constellationIcons: FloatingIconConfig[] = [
+    {
+      id: 'instagram',
+      name: 'Instagram',
+      icon: <InstagramIcon className="w-5 h-5 text-[#E1306C]" />,
+      bg: 'bg-white',
+      border: 'border-[#F2D8D4]',
+      textColor: 'text-[#E1306C]',
+      baseX: -42,
+      baseY: -32,
+      factorX: 24,
+      factorY: 18,
+      rotateBase: -6,
+      rotateFactor: 8,
+      floatClass: 'animate-float-1',
+    },
+    {
+      id: 'youtube',
+      name: 'YouTube',
+      icon: <YouTubeIcon className="w-5 h-5 text-[#FF0000]" />,
+      bg: 'bg-white',
+      border: 'border-[#F4D7D7]',
+      textColor: 'text-[#FF0000]',
+      baseX: 43,
+      baseY: -30,
+      factorX: -22,
+      factorY: 16,
+      rotateBase: 7,
+      rotateFactor: -7,
+      floatClass: 'animate-float-2',
+    },
+    {
+      id: 'x',
+      name: 'X',
+      icon: <TwitterIcon className="w-4 h-4 text-[#183D32]" />,
+      bg: 'bg-white',
+      border: 'border-[#D9E8DF]',
+      textColor: 'text-[#183D32]',
+      baseX: 45,
+      baseY: 4,
+      factorX: -26,
+      factorY: -14,
+      rotateBase: -4,
+      rotateFactor: 6,
+      floatClass: 'animate-float-3',
+    },
+    {
+      id: 'linkedin',
+      name: 'LinkedIn',
+      icon: <LinkedInIcon className="w-5 h-5 text-[#0A66C2]" />,
+      bg: 'bg-white',
+      border: 'border-[#D6E3F4]',
+      textColor: 'text-[#0A66C2]',
+      baseX: -46,
+      baseY: 2,
+      factorX: 28,
+      factorY: -16,
+      rotateBase: 5,
+      rotateFactor: -6,
+      floatClass: 'animate-float-2',
+    },
+    {
+      id: 'tiktok',
+      name: 'TikTok',
+      icon: <TikTokIcon className="w-4 h-4 text-[#000000]" />,
+      bg: 'bg-white',
+      border: 'border-[#D9E8DF]',
+      textColor: 'text-[#183D32]',
+      baseX: -36,
+      baseY: 34,
+      factorX: 18,
+      factorY: -22,
+      rotateBase: -7,
+      rotateFactor: 8,
+      floatClass: 'animate-float-1',
+    },
+    {
+      id: 'pinterest',
+      name: 'Pinterest',
+      icon: <PinterestIcon className="w-5 h-5 text-[#E60023]" />,
+      bg: 'bg-white',
+      border: 'border-[#F8D8DC]',
+      textColor: 'text-[#E60023]',
+      baseX: 38,
+      baseY: 35,
+      factorX: -20,
+      factorY: -18,
+      rotateBase: 6,
+      rotateFactor: -8,
+      floatClass: 'animate-float-3',
+    },
+    {
+      id: 'facebook',
+      name: 'Facebook',
+      icon: <FacebookIcon className="w-5 h-5 text-[#1877F2]" />,
+      bg: 'bg-white',
+      border: 'border-[#D4E3F7]',
+      textColor: 'text-[#1877F2]',
+      baseX: 24,
+      baseY: -44,
+      factorX: -14,
+      factorY: 20,
+      rotateBase: -3,
+      rotateFactor: 5,
+      floatClass: 'animate-float-1',
+    },
+    {
+      id: 'threads',
+      name: 'Threads',
+      icon: <ThreadsIcon className="w-4 h-4 text-[#183D32]" />,
+      bg: 'bg-white',
+      border: 'border-[#D9E8DF]',
+      textColor: 'text-[#183D32]',
+      baseX: -24,
+      baseY: -42,
+      factorX: 16,
+      factorY: 18,
+      rotateBase: 4,
+      rotateFactor: -5,
+      floatClass: 'animate-float-2',
+    },
+    {
+      id: 'bluesky',
+      name: 'Bluesky',
+      icon: <BlueskyIcon className="w-5 h-5 text-[#1185FE]" />,
+      bg: 'bg-white',
+      border: 'border-[#D7EBFC]',
+      textColor: 'text-[#1185FE]',
+      baseX: 2,
+      baseY: 46,
+      factorX: 10,
+      factorY: -22,
+      rotateBase: -2,
+      rotateFactor: 4,
+      floatClass: 'animate-float-3',
+    },
   ];
 
-  const faqs = [
-    {
-      q: 'How does TrendPost AI discover trending topics?',
-      a: 'TrendPost AI indexes real-time Google Trends data alongside proprietary velocity filters. We analyze query volume, breakout velocity, and category momentum across 12+ industry niches so you can ride viral waves early.',
-    },
-    {
-      q: 'Does it post directly to social media accounts without manual intervention?',
-      a: 'Yes. TrendPost AI connects to official platform APIs (Meta Graph API, X v2 API, LinkedIn UGC, YouTube Data API v3, TikTok Content Posting API, Pinterest API). You can publish instantly or schedule posts into an automated persistent background queue.',
-    },
-    {
-      q: 'Can I connect multiple accounts from the same platform?',
-      a: 'Absolutely. Whether you manage 3 client accounts or 100+ creator profiles, TrendPost AI provides multi-workspace isolation and bulk publishing across dozens of accounts simultaneously with independent per-account progress tracking.',
-    },
-    {
-      q: 'Are my social media passwords stored on your servers?',
-      a: 'Never. We strictly use official OAuth 2.0 authorization flows. You grant permissions through the official platform login screen, and we store encrypted access tokens server-side using AES-256-GCM encryption.',
-    },
-    {
-      q: 'What languages does the AI Content Studio support?',
-      a: 'We natively support English and Hindi for hooks, viral scripts, platform captions, and hashtag clusters, with an expandable multi-language engine capable of generating content for international markets.',
-    },
+  // Customer Trust Wordmarks
+  const customerWordmarks = [
+    { name: 'NORTHSTAR', style: 'font-serif tracking-widest text-sm font-semibold' },
+    { name: 'CROSSLIGHT', style: 'font-sans tracking-[0.25em] text-xs font-bold' },
+    { name: 'ELEVEN OAKS', style: 'font-serif tracking-wider text-sm font-medium italic' },
+    { name: 'VICE VERSA', style: 'font-mono tracking-widest text-xs font-semibold' },
+    { name: 'FORM & FIELD', style: 'font-sans tracking-[0.2em] text-xs font-extrabold uppercase' },
+    { name: 'GOODFORM', style: 'font-serif tracking-wider text-sm font-semibold' },
+    { name: 'OPENFRAME', style: 'font-sans tracking-[0.18em] text-xs font-bold' },
+    { name: 'DAYBREAK', style: 'font-mono tracking-widest text-xs font-semibold uppercase' },
   ];
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-100 flex flex-col selection:bg-violet-600 selection:text-white">
-      {/* Navigation Bar */}
-      <header className="sticky top-0 z-40 w-full border-b border-slate-800/80 bg-[#090D16]/80 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-violet-500/30">
-              <Sparkles className="h-5 w-5 text-white" />
-            </div>
-            <span className="text-xl font-bold tracking-tight text-white">
-              TrendPost<span className="text-violet-400">.AI</span>
+    <div className="min-h-screen bg-[#FAFAF7] text-[#183D32] selection:bg-[#B8F0C8] selection:text-[#183D32] font-sans overflow-x-hidden">
+      {/* 1. TOP NAVIGATION */}
+      <header className="sticky top-0 z-50 bg-[#FAFAF7]/90 backdrop-blur-md border-b border-[#E4EAE6] transition-all">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between" data-dropdown-container>
+          {/* Left: Logo & Wordmark */}
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <TrendPostLogo className="w-8 h-8 group-hover:scale-105 transition-transform duration-200" />
+            <span className="text-xl font-bold tracking-tight text-[#183D32]">
+              TrendPost<span className="text-[#366A58] font-normal"> AI</span>
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-400">
-            <a href="#features" className="hover:text-slate-200 transition">
-              Features
-            </a>
-            <a href="#workflow" className="hover:text-slate-200 transition">
-              How It Works
-            </a>
-            <a href="#platforms" className="hover:text-slate-200 transition">
-              Platforms
-            </a>
-            <a href="#pricing" className="hover:text-slate-200 transition">
+          {/* Center: Dropdown Menus */}
+          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#183D32]/80">
+            {/* Features Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => handleDropdownToggle('features')}
+                className="inline-flex items-center gap-1.5 py-2 hover:text-[#183D32] transition-colors focus:outline-none"
+              >
+                <span>Features</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    activeDropdown === 'features' ? 'rotate-180 text-[#183D32]' : 'text-[#183D32]/50'
+                  }`}
+                />
+              </button>
+              {activeDropdown === 'features' && (
+                <div className="absolute top-full left-0 mt-2 w-64 rounded-2xl bg-white border border-[#E4EAE6] shadow-xl p-3 z-50 animate-in fade-in slide-in-from-top-2">
+                  <Link
+                    href="#features"
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#FAFAF7] transition group"
+                  >
+                    <TrendingUp className="w-4 h-4 text-[#183D32] mt-0.5" />
+                    <div>
+                      <div className="text-xs font-semibold text-[#183D32]">Trend Discovery</div>
+                      <div className="text-[11px] text-[#183D32]/60">Breakout momentum from Google Trends</div>
+                    </div>
+                  </Link>
+                  <Link
+                    href="#features"
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#FAFAF7] transition group"
+                  >
+                    <Wand2 className="w-4 h-4 text-[#183D32] mt-0.5" />
+                    <div>
+                      <div className="text-xs font-semibold text-[#183D32]">AI Content Studio</div>
+                      <div className="text-[11px] text-[#183D32]/60">Hooks, video scripts & native captions</div>
+                    </div>
+                  </Link>
+                  <Link
+                    href="#features"
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#FAFAF7] transition group"
+                  >
+                    <Share2 className="w-4 h-4 text-[#183D32] mt-0.5" />
+                    <div>
+                      <div className="text-xs font-semibold text-[#183D32]">Publish Everywhere</div>
+                      <div className="text-[11px] text-[#183D32]/60">Dispatch to multiple accounts at once</div>
+                    </div>
+                  </Link>
+                  <Link
+                    href="#features"
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#FAFAF7] transition group"
+                  >
+                    <Calendar className="w-4 h-4 text-[#183D32] mt-0.5" />
+                    <div>
+                      <div className="text-xs font-semibold text-[#183D32]">Smart Scheduling</div>
+                      <div className="text-[11px] text-[#183D32]/60">Persistent queue & timezone calendar</div>
+                    </div>
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            {/* Integrations Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => handleDropdownToggle('integrations')}
+                className="inline-flex items-center gap-1.5 py-2 hover:text-[#183D32] transition-colors focus:outline-none"
+              >
+                <span>Integrations</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    activeDropdown === 'integrations' ? 'rotate-180 text-[#183D32]' : 'text-[#183D32]/50'
+                  }`}
+                />
+              </button>
+              {activeDropdown === 'integrations' && (
+                <div className="absolute top-full left-0 mt-2 w-72 rounded-2xl bg-white border border-[#E4EAE6] shadow-xl p-3 z-50 animate-in fade-in slide-in-from-top-2">
+                  <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#183D32]/40">
+                    Connected Networks
+                  </div>
+                  <Link
+                    href="#integrations"
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex items-center justify-between p-2 rounded-xl hover:bg-[#FAFAF7] transition text-xs text-[#183D32]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <InstagramIcon className="w-4 h-4 text-[#E1306C]" /> Instagram Reels & Feed
+                    </span>
+                    <span className="text-[10px] font-mono text-[#366A58] bg-[#D9E8DF] px-1.5 py-0.5 rounded">OAuth 2.0</span>
+                  </Link>
+                  <Link
+                    href="#integrations"
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex items-center justify-between p-2 rounded-xl hover:bg-[#FAFAF7] transition text-xs text-[#183D32]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <YouTubeIcon className="w-4 h-4 text-[#FF0000]" /> YouTube Shorts & 4K
+                    </span>
+                    <span className="text-[10px] font-mono text-[#366A58] bg-[#D9E8DF] px-1.5 py-0.5 rounded">v3 API</span>
+                  </Link>
+                  <Link
+                    href="#integrations"
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex items-center justify-between p-2 rounded-xl hover:bg-[#FAFAF7] transition text-xs text-[#183D32]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <TwitterIcon className="w-4 h-4 text-[#183D32]" /> X / Twitter API v2
+                    </span>
+                    <span className="text-[10px] font-mono text-[#366A58] bg-[#D9E8DF] px-1.5 py-0.5 rounded">PKCE</span>
+                  </Link>
+                  <Link
+                    href="#integrations"
+                    onClick={() => setActiveDropdown(null)}
+                    className="flex items-center justify-between p-2 rounded-xl hover:bg-[#FAFAF7] transition text-xs text-[#183D32]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <LinkedInIcon className="w-4 h-4 text-[#0A66C2]" /> LinkedIn Pages & Profiles
+                    </span>
+                    <span className="text-[10px] font-mono text-[#366A58] bg-[#D9E8DF] px-1.5 py-0.5 rounded">UGC</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            {/* AI Studio Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => handleDropdownToggle('studio')}
+                className="inline-flex items-center gap-1.5 py-2 hover:text-[#183D32] transition-colors focus:outline-none"
+              >
+                <span>AI Studio</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    activeDropdown === 'studio' ? 'rotate-180 text-[#183D32]' : 'text-[#183D32]/50'
+                  }`}
+                />
+              </button>
+              {activeDropdown === 'studio' && (
+                <div className="absolute top-full left-0 mt-2 w-64 rounded-2xl bg-white border border-[#E4EAE6] shadow-xl p-3 z-50 animate-in fade-in slide-in-from-top-2">
+                  <Link
+                    href="/dashboard/studio"
+                    onClick={() => setActiveDropdown(null)}
+                    className="block p-2 rounded-xl hover:bg-[#FAFAF7] transition text-xs text-[#183D32]"
+                  >
+                    <div className="font-semibold">Short-Video Scripts</div>
+                    <div className="text-[11px] text-[#183D32]/60">Timestamps, hooks & B-roll visual cues</div>
+                  </Link>
+                  <Link
+                    href="/dashboard/studio"
+                    onClick={() => setActiveDropdown(null)}
+                    className="block p-2 rounded-xl hover:bg-[#FAFAF7] transition text-xs text-[#183D32]"
+                  >
+                    <div className="font-semibold">Multi-Language Synthesis</div>
+                    <div className="text-[11px] text-[#183D32]/60">English, Hindi & international regional formats</div>
+                  </Link>
+                  <Link
+                    href="/dashboard/brand-kit"
+                    onClick={() => setActiveDropdown(null)}
+                    className="block p-2 rounded-xl hover:bg-[#FAFAF7] transition text-xs text-[#183D32]"
+                  >
+                    <div className="font-semibold">Brand Voice Injection</div>
+                    <div className="text-[11px] text-[#183D32]/60">Align AI output with your brand identity</div>
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            {/* Resources Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => handleDropdownToggle('resources')}
+                className="inline-flex items-center gap-1.5 py-2 hover:text-[#183D32] transition-colors focus:outline-none"
+              >
+                <span>Resources</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    activeDropdown === 'resources' ? 'rotate-180 text-[#183D32]' : 'text-[#183D32]/50'
+                  }`}
+                />
+              </button>
+              {activeDropdown === 'resources' && (
+                <div className="absolute top-full left-0 mt-2 w-60 rounded-2xl bg-white border border-[#E4EAE6] shadow-xl p-3 z-50 animate-in fade-in slide-in-from-top-2">
+                  <a
+                    href="#faq"
+                    onClick={() => setActiveDropdown(null)}
+                    className="block p-2 rounded-xl hover:bg-[#FAFAF7] transition text-xs text-[#183D32]"
+                  >
+                    <div className="font-semibold">Frequently Asked Questions</div>
+                    <div className="text-[11px] text-[#183D32]/60">Answers on quotas, security & OAuth</div>
+                  </a>
+                  <a
+                    href="https://github.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block p-2 rounded-xl hover:bg-[#FAFAF7] transition text-xs text-[#183D32]"
+                  >
+                    <div className="font-semibold">API Documentation</div>
+                    <div className="text-[11px] text-[#183D32]/60">Publishing endpoint reference</div>
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <Link href="#pricing" className="hover:text-[#183D32] transition-colors">
               Pricing
-            </a>
-            <a href="#faq" className="hover:text-slate-200 transition">
-              FAQ
-            </a>
+            </Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          {/* Right: Auth Action Buttons */}
+          <div className="hidden sm:flex items-center gap-3">
             <Link
               href="/auth/login"
-              className="text-sm font-medium text-slate-300 hover:text-white px-3 py-2 transition"
+              className="text-xs font-semibold px-4 py-2.5 rounded-full border border-[#183D32]/20 text-[#183D32] hover:bg-[#183D32]/5 transition"
             >
-              Sign In
+              Log in
             </Link>
             <Link
-              href="/dashboard"
-              className="relative inline-flex items-center justify-center p-0.5 overflow-hidden text-sm font-medium rounded-xl group bg-gradient-to-br from-purple-600 to-blue-500 hover:from-purple-600 hover:to-blue-600 text-white shadow-lg shadow-purple-900/30 transition-all hover:scale-[1.02]"
+              href="/auth/signup"
+              className="text-xs font-semibold px-5 py-2.5 rounded-full bg-[#B8F0C8] hover:bg-[#a5e8b7] text-[#183D32] shadow-sm hover:shadow transition-all duration-200"
             >
-              <span className="relative px-4 py-2 transition-all ease-in duration-75 rounded-[10px] bg-gradient-to-r from-violet-600 to-indigo-600 flex items-center gap-2">
-                Launch Workspace
-                <ArrowRight className="h-4 w-4" />
-              </span>
+              Get started free
             </Link>
           </div>
+
+          {/* Mobile Menu Button */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="lg:hidden p-2 rounded-xl text-[#183D32] hover:bg-[#E4EAE6] transition"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
+
+        {/* Mobile Slide-down Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-[#E4EAE6] bg-[#FAFAF7] px-6 py-6 space-y-4 animate-in fade-in">
+            <nav className="flex flex-col space-y-3 text-sm font-semibold text-[#183D32]">
+              <Link href="#features" onClick={() => setMobileMenuOpen(false)}>
+                Features
+              </Link>
+              <Link href="#integrations" onClick={() => setMobileMenuOpen(false)}>
+                Integrations
+              </Link>
+              <Link href="/dashboard/studio" onClick={() => setMobileMenuOpen(false)}>
+                AI Studio
+              </Link>
+              <Link href="#pricing" onClick={() => setMobileMenuOpen(false)}>
+                Pricing
+              </Link>
+              <Link href="#faq" onClick={() => setMobileMenuOpen(false)}>
+                FAQ
+              </Link>
+            </nav>
+            <div className="pt-4 border-t border-[#E4EAE6] flex flex-col gap-2.5">
+              <Link
+                href="/auth/login"
+                className="w-full text-center py-2.5 rounded-full border border-[#183D32]/20 text-xs font-semibold text-[#183D32]"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/auth/signup"
+                className="w-full text-center py-2.5 rounded-full bg-[#B8F0C8] text-xs font-semibold text-[#183D32]"
+              >
+                Get started free
+              </Link>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Hero Section */}
-      <section className="relative pt-20 pb-24 overflow-hidden">
-        {/* Glow backdrop effects */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-gradient-to-tr from-violet-600/25 via-indigo-500/20 to-blue-600/10 blur-[130px] pointer-events-none rounded-full" />
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 text-violet-300 text-xs font-semibold mb-8 animate-in fade-in slide-in-from-top-3">
-            <Sparkles className="h-3.5 w-3.5 text-violet-400" />
-            <span>AI-Driven Social Orchestration 2.0</span>
-            <span className="text-slate-500">•</span>
-            <span className="text-violet-200 flex items-center gap-1">
-              Google Trends Live Sync <TrendingUp className="h-3 w-3" />
-            </span>
+      {/* 2. ANIMATED ANNOUNCEMENT TICKER (Dark Forest Green Strip) */}
+      <div className="bg-[#183D32] text-[#B8F0C8] overflow-hidden py-2 select-none border-y border-[#122E26]">
+        {/* Track A: Moves Left */}
+        <div className="flex whitespace-nowrap overflow-hidden text-[11px] font-mono tracking-wider font-semibold">
+          <div className="animate-ticker-left pause-hover flex items-center shrink-0">
+            <span className="mx-6">INTRODUCING TRENDPOST AI</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6">ONE WORKSPACE, EVERY CHANNEL</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6">DISCOVER WHAT&apos;S TRENDING</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6">INSTANT MULTI-ACCOUNT DISPATCH</span>
+            <span className="text-[#366A58]">•</span>
           </div>
+          <div className="animate-ticker-left pause-hover flex items-center shrink-0" aria-hidden="true">
+            <span className="mx-6">INTRODUCING TRENDPOST AI</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6">ONE WORKSPACE, EVERY CHANNEL</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6">DISCOVER WHAT&apos;S TRENDING</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6">INSTANT MULTI-ACCOUNT DISPATCH</span>
+            <span className="text-[#366A58]">•</span>
+          </div>
+        </div>
 
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-[1.12]">
-            Create Once. <br className="hidden sm:inline" />
-            <span className="text-gradient-purple">Publish Everywhere.</span>
+        {/* Track B: Moves Right (Opposite Direction) */}
+        <div className="flex whitespace-nowrap overflow-hidden text-[11px] font-mono tracking-wider font-semibold mt-1 opacity-90">
+          <div className="animate-ticker-right pause-hover flex items-center shrink-0">
+            <span className="mx-6 text-white/90">AI CONTENT STUDIO</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6 text-white/90">SMART PUBLISHING</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6 text-white/90">YOUR NEXT GREAT POST STARTS HERE</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6 text-white/90">GOOGLE TRENDS REAL-TIME MOMENTUM</span>
+            <span className="text-[#366A58]">•</span>
+          </div>
+          <div className="animate-ticker-right pause-hover flex items-center shrink-0" aria-hidden="true">
+            <span className="mx-6 text-white/90">AI CONTENT STUDIO</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6 text-white/90">SMART PUBLISHING</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6 text-white/90">YOUR NEXT GREAT POST STARTS HERE</span>
+            <span className="text-[#366A58]">•</span>
+            <span className="mx-6 text-white/90">GOOGLE TRENDS REAL-TIME MOMENTUM</span>
+            <span className="text-[#366A58]">•</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. MAIN HERO: THE SIGNATURE INTERACTIVE FEATURE */}
+      <section
+        ref={heroRef}
+        onMouseMove={handleHeroMouseMove}
+        onMouseLeave={handleHeroMouseLeave}
+        className="relative pt-24 pb-28 sm:pt-32 sm:pb-36 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center overflow-hidden"
+      >
+        {/* Floating Social Platform Constellation */}
+        <div className="absolute inset-0 pointer-events-none hidden sm:block">
+          {constellationIcons.map((item) => {
+            // Apply cursor parallax shift
+            const shiftX = lerpedPos.x * item.factorX;
+            const shiftY = lerpedPos.y * item.factorY;
+            const rotation = item.rotateBase + lerpedPos.x * item.rotateFactor;
+
+            return (
+              <div
+                key={item.id}
+                className={`absolute top-1/2 left-1/2 transition-transform duration-100 ease-out will-change-transform ${item.floatClass}`}
+                style={{
+                  transform: `translate3d(calc(-50% + ${item.baseX}vw + ${shiftX}px), calc(-50% + ${item.baseY}vh + ${shiftY}px), 0) rotate(${rotation}deg)`,
+                }}
+              >
+                <div
+                  className={`pointer-events-auto p-2.5 sm:p-3 rounded-2xl ${item.bg} ${item.border} border shadow-md hover:shadow-lg hover:scale-110 transition-all duration-200 flex items-center justify-center`}
+                  title={item.name}
+                >
+                  {item.icon}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Central Clean Reading Area */}
+        <div className="relative z-10 max-w-3xl mx-auto">
+          {/* Confident Two-line Editorial Headline */}
+          <h1 className="text-5xl sm:text-7xl lg:text-8xl font-serif font-extrabold tracking-tight text-[#183D32] leading-[1.05]">
+            Your ideas. <br />
+            Everywhere.
           </h1>
 
-          <p className="mt-6 text-lg sm:text-xl text-slate-300/90 max-w-2xl mx-auto leading-relaxed">
-            Discover breakout trends, generate platform-optimized scripts & visual hooks with AI,
-            and distribute content across 100+ social accounts from one intelligent command center.
+          {/* Subtitle */}
+          <p className="mt-8 text-lg sm:text-xl text-[#183D32]/80 max-w-xl mx-auto leading-relaxed font-normal">
+            Discover trends, create content with AI, and publish across your social channels — all from one workspace.
           </p>
 
-          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              href="/dashboard/composer"
-              className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold text-base shadow-xl shadow-violet-600/30 transition-all flex items-center justify-center gap-2.5"
+          {/* Elegant Pill-Shaped Signup Form */}
+          <form
+            onSubmit={handleEmailSubmit}
+            className="mt-10 max-w-lg mx-auto p-1.5 rounded-full bg-white border border-[#D4DED7] shadow-lg shadow-[#183D32]/5 flex items-center justify-between transition-all focus-within:border-[#183D32] focus-within:ring-2 focus-within:ring-[#B8F0C8]"
+          >
+            <input
+              type="email"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              placeholder="Enter your work email..."
+              className="w-full pl-6 pr-4 py-3 text-sm text-[#183D32] placeholder:text-[#183D32]/40 bg-transparent border-none focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="shrink-0 px-6 sm:px-7 py-3 rounded-full bg-[#B8F0C8] hover:bg-[#a6e6b8] text-[#183D32] font-semibold text-xs sm:text-sm transition-all duration-200 shadow-sm"
             >
-              Start Creating Free
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/dashboard/trends"
-              className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-semibold text-base transition-all flex items-center justify-center gap-2"
-            >
-              <TrendingUp className="h-4 w-4 text-violet-400" />
-              Explore Live Trends
-            </Link>
-          </div>
+              Get started free
+            </button>
+          </form>
 
-          <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-400 font-medium">
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" /> No credit card required
-            </span>
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" /> Official OAuth APIs
-            </span>
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" /> 1-Click Multi-Account Sync
-            </span>
-          </div>
+          {/* Muted Subtitle Note */}
+          <p className="mt-4 text-xs text-[#183D32]/55 font-medium">
+            Your content workflow starts here. No credit card required.
+          </p>
+        </div>
+      </section>
 
-          {/* Interactive Dashboard UI Preview Card */}
-          <div className="mt-16 max-w-6xl mx-auto relative rounded-2xl p-1.5 bg-gradient-to-b from-slate-700/50 via-slate-800/20 to-transparent shadow-2xl">
-            <div className="rounded-xl bg-[#0F1629] border border-slate-800 overflow-hidden shadow-2xl">
-              {/* Fake Browser Top Chrome */}
-              <div className="bg-[#0B0F17] border-b border-slate-800 px-4 py-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-rose-500/80" />
-                  <div className="w-3 h-3 rounded-full bg-amber-500/80" />
-                  <div className="w-3 h-3 rounded-full bg-emerald-500/80" />
-                  <span className="ml-3 text-xs font-mono text-slate-400 bg-slate-900/80 px-3 py-1 rounded-md border border-slate-800">
-                    app.trendpost.ai/dashboard
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-medium text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live 7 Channels
-                  </span>
-                </div>
-              </div>
+      {/* 4. CUSTOMER TRUST STRIP WITH MOVING WORDMARKS */}
+      <section className="py-14 border-y border-[#E4EAE6] bg-[#FAFAF7] relative overflow-hidden">
+        {/* Soft edge fade overlays */}
+        <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-[#FAFAF7] to-transparent z-10 pointer-events-none" />
+        <div className="absolute right-0 top-0 bottom-0 w-24 bg-gradient-to-l from-[#FAFAF7] to-transparent z-10 pointer-events-none" />
 
-              {/* Preview Content Grid */}
-              <div className="p-6 grid grid-cols-1 md:grid-cols-12 gap-6 text-left">
-                {/* Left Mini Stats */}
-                <div className="md:col-span-4 space-y-4">
-                  <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800">
-                    <div className="text-xs text-slate-400 font-medium">Discovered Trend Velocity</div>
-                    <div className="text-2xl font-bold text-white mt-1 flex items-center justify-between">
-                      Autonomous AI
-                      <span className="text-xs font-semibold text-emerald-400 bg-emerald-950/50 px-2 py-1 rounded-md border border-emerald-800/30">
-                        +340% Breakout
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-2">
-                      High search surge in US & UK across Tech & Founder niches.
-                    </p>
-                  </div>
+        <div className="max-w-7xl mx-auto px-4 text-center">
+          <p className="text-xs uppercase tracking-[0.2em] font-semibold text-[#183D32]/60 mb-8">
+            Built for creators, teams, and ambitious brands
+          </p>
 
-                  <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800">
-                    <div className="text-xs text-slate-400 font-medium">Multi-Account Publishing Engine</div>
-                    <div className="mt-2 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-1.5 text-slate-300">
-                          <Instagram className="h-3.5 w-3.5 text-pink-400" /> @apexgrowth.ai
-                        </span>
-                        <span className="text-emerald-400 font-medium">Published ✓</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-1.5 text-slate-300">
-                          <Twitter className="h-3.5 w-3.5 text-blue-400" /> @ApexTrendsAI
-                        </span>
-                        <span className="text-emerald-400 font-medium">Published ✓</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-1.5 text-slate-300">
-                          <Linkedin className="h-3.5 w-3.5 text-blue-500" /> Apex Innovations
-                        </span>
-                        <span className="text-emerald-400 font-medium">Published ✓</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right Composer / Studio Preview */}
-                <div className="md:col-span-8 p-5 rounded-xl bg-slate-900/60 border border-violet-500/20 relative">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-                    <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-lg bg-violet-600/20 text-violet-400 flex items-center justify-center font-bold text-xs">
-                        AI
-                      </div>
-                      <span className="text-sm font-semibold text-slate-200">
-                        AI Studio: Generated Multi-Platform Script & Hook
-                      </span>
-                    </div>
-                    <span className="text-xs text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
-                      Language: English + Hindi
-                    </span>
-                  </div>
-
-                  <div className="space-y-3 font-mono text-xs text-slate-300 bg-[#090D16] p-4 rounded-lg border border-slate-800">
-                    <p className="text-violet-400 font-semibold">
-                      [HOOK - 0:00 - 0:03] &quot;Most founders are still doing 20 hours of manual social distribution. Here is how autonomous agent pipelines deploy everywhere in 90 seconds.&quot;
-                    </p>
-                    <p className="text-slate-300">
-                      [SCENE 1] Dynamic split screen showcasing Google Trends curve spiking next to our instant multi-channel dispatch terminal.
-                    </p>
-                    <p className="text-slate-400 text-[11px]">
-                      Hashtags: #TrendPost #CreatorEconomy #AIAgents #MultiPublishing #BuildInPublic
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs text-slate-400">
-                      <span className="w-2 h-2 rounded-full bg-violet-400" />
-                      Auto-adapted for 5 selected platform ratios (9:16 & 1:1)
-                    </div>
-                    <Link
-                      href="/dashboard/composer"
-                      className="text-xs bg-violet-600 hover:bg-violet-500 text-white font-semibold px-3 py-1.5 rounded-lg transition"
-                    >
-                      Open in Composer →
-                    </Link>
-                  </div>
-                </div>
-              </div>
+          {/* Continuous Infinite Wordmark Marquee */}
+          <div className="flex whitespace-nowrap overflow-hidden select-none">
+            <div className="animate-marquee-logos pause-hover flex items-center gap-14 sm:gap-20 shrink-0 text-[#183D32]/70">
+              {customerWordmarks.map((brand, i) => (
+                <span key={`a-${i}`} className={`${brand.style} hover:text-[#183D32] transition-colors`}>
+                  {brand.name}
+                </span>
+              ))}
+            </div>
+            <div className="animate-marquee-logos pause-hover flex items-center gap-14 sm:gap-20 shrink-0 text-[#183D32]/70" aria-hidden="true">
+              {customerWordmarks.map((brand, i) => (
+                <span key={`b-${i}`} className={`${brand.style} hover:text-[#183D32] transition-colors`}>
+                  {brand.name}
+                </span>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Supported Platforms Strip */}
-      <section id="platforms" className="py-12 border-y border-slate-800/80 bg-slate-950/40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <p className="text-xs font-semibold tracking-wider uppercase text-slate-400 mb-6">
-            Directly Integrated with Official Developer APIs
+      {/* 5. FEATURE SHOWCASE: "Everything moves together" */}
+      <section id="features" className="py-24 sm:py-32 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center max-w-2xl mx-auto mb-16">
+          <h2 className="text-3xl sm:text-5xl font-serif font-extrabold text-[#183D32] tracking-tight">
+            Everything moves together.
+          </h2>
+          <p className="mt-4 text-base sm:text-lg text-[#183D32]/75 leading-relaxed">
+            From the first spark of an idea to the final published post.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-8">
-            {platforms.map((p) => (
-              <div
-                key={p.name}
-                className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300 text-sm font-medium hover:border-slate-700 transition"
+        </div>
+
+        {/* Four Column Feature Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* CARD 1: Trend Discovery (Pale Peach) */}
+          <div className="rounded-3xl border border-[#E4EAE6] bg-white p-6 flex flex-col justify-between hover:-translate-y-1 transition-transform duration-200 shadow-sm">
+            <div>
+              {/* Custom Mini Interface Illustration */}
+              <div className="rounded-2xl bg-[#FDF2EC] p-4 h-48 border border-[#F8E2D6] flex flex-col justify-between mb-6 overflow-hidden">
+                <div className="flex items-center justify-between bg-white/90 p-2 rounded-xl border border-[#F8E2D6] shadow-2xs">
+                  <span className="text-[10px] font-mono font-bold text-[#183D32]">Niche: Tech & AI</span>
+                  <span className="text-[9px] font-semibold text-[#183D32] bg-[#B8F0C8] px-1.5 py-0.5 rounded">
+                    +340% Breakout
+                  </span>
+                </div>
+
+                {/* Miniature rising graph */}
+                <div className="relative py-2">
+                  <svg viewBox="0 0 100 40" className="w-full h-16 stroke-[#183D32]" fill="none" strokeWidth="2.5">
+                    <path
+                      d="M 5 32 Q 25 30 40 22 T 75 14 T 95 6"
+                      strokeLinecap="round"
+                    />
+                    <circle cx="95" cy="6" r="3" fill="#183D32" />
+                  </svg>
+                  <div className="text-[9px] font-mono text-[#183D32]/70 mt-1 flex justify-between">
+                    <span>Google Trends</span>
+                    <span className="font-bold text-[#183D32]">Velocity Index</span>
+                  </div>
+                </div>
+
+                <div className="flex gap-1.5">
+                  <span className="text-[9px] bg-white/90 px-2 py-0.5 rounded-full border border-[#F8E2D6] text-[#183D32]">
+                    #AIAgents
+                  </span>
+                  <span className="text-[9px] bg-white/90 px-2 py-0.5 rounded-full border border-[#F8E2D6] text-[#183D32]">
+                    #WorkflowSaaS
+                  </span>
+                </div>
+              </div>
+
+              <h3 className="text-lg font-bold text-[#183D32]">Find your next big idea</h3>
+              <p className="mt-2 text-xs sm:text-sm text-[#183D32]/70 leading-relaxed">
+                Explore emerging topics and turn relevant trends into content opportunities.
+              </p>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-[#E4EAE6]/70">
+              <Link
+                href="/dashboard/trends"
+                className="text-xs font-semibold text-[#183D32] hover:text-[#366A58] inline-flex items-center gap-1 group"
               >
-                <span className="text-lg">{p.icon}</span>
-                <span>{p.name}</span>
+                Explore Trends <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+          </div>
+
+          {/* CARD 2: AI Content Studio (Soft Lavender) */}
+          <div className="rounded-3xl border border-[#E4EAE6] bg-white p-6 flex flex-col justify-between hover:-translate-y-1 transition-transform duration-200 shadow-sm">
+            <div>
+              {/* Custom Mini Interface Illustration */}
+              <div className="rounded-2xl bg-[#F3EFFF] p-4 h-48 border border-[#E8DEFD] flex flex-col justify-between mb-6 overflow-hidden">
+                <div className="flex items-center justify-between border-b border-[#E8DEFD] pb-2">
+                  <span className="text-[10px] font-bold text-[#183D32] flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-[#6B46C1]" /> Hook Generator
+                  </span>
+                  <span className="text-[9px] font-mono text-[#6B46C1] bg-white px-2 py-0.5 rounded">60s Reel</span>
+                </div>
+
+                <div className="bg-white/90 p-2.5 rounded-xl border border-[#E8DEFD] shadow-2xs space-y-1">
+                  <div className="text-[10px] font-bold text-[#183D32]">Opening Scene (0:00 - 0:03)</div>
+                  <div className="text-[9px] text-[#183D32]/75 leading-tight font-serif italic">
+                    &quot;99% of creators do manual distribution. Here is how agents publish everywhere in 90s.&quot;
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[9px] text-[#183D32]/70 bg-white/70 px-2 py-1 rounded-lg">
+                  <span>Languages: EN + हिंदी</span>
+                  <span className="font-semibold text-[#183D32]">Visual B-roll Ready ✓</span>
+                </div>
+              </div>
+
+              <h3 className="text-lg font-bold text-[#183D32]">Create with AI</h3>
+              <p className="mt-2 text-xs sm:text-sm text-[#183D32]/70 leading-relaxed">
+                Generate hooks, scripts, captions, and creative concepts in one place.
+              </p>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-[#E4EAE6]/70">
+              <Link
+                href="/dashboard/studio"
+                className="text-xs font-semibold text-[#183D32] hover:text-[#366A58] inline-flex items-center gap-1 group"
+              >
+                Open Studio <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+          </div>
+
+          {/* CARD 3: Publish Everywhere (Pale Blue) */}
+          <div className="rounded-3xl border border-[#E4EAE6] bg-white p-6 flex flex-col justify-between hover:-translate-y-1 transition-transform duration-200 shadow-sm">
+            <div>
+              {/* Custom Mini Interface Illustration */}
+              <div className="rounded-2xl bg-[#EBF4FE] p-4 h-48 border border-[#D3E5FD] flex flex-col justify-between mb-6 overflow-hidden">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-[#183D32]">Universal Composer</span>
+                  <span className="text-[9px] font-semibold text-[#183D32] bg-[#B8F0C8] px-2 py-0.5 rounded">
+                    4 Channels Ready
+                  </span>
+                </div>
+
+                {/* Central item branching out */}
+                <div className="flex items-center justify-center gap-2 py-2">
+                  <div className="p-2 rounded-xl bg-white border border-[#D3E5FD] shadow-xs">
+                    <span className="text-xs font-bold text-[#183D32]">Content Draft</span>
+                  </div>
+                  <span className="text-[#183D32]/40 text-xs">→</span>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-1 bg-white px-2 py-0.5 rounded text-[9px] font-semibold text-[#183D32]">
+                      <InstagramIcon className="w-2.5 h-2.5 text-[#E1306C]" /> Reels
+                    </div>
+                    <div className="flex items-center gap-1 bg-white px-2 py-0.5 rounded text-[9px] font-semibold text-[#183D32]">
+                      <TwitterIcon className="w-2.5 h-2.5 text-[#183D32]" /> X Post
+                    </div>
+                    <div className="flex items-center gap-1 bg-white px-2 py-0.5 rounded text-[9px] font-semibold text-[#183D32]">
+                      <LinkedInIcon className="w-2.5 h-2.5 text-[#0A66C2]" /> LinkedIn
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-[9px] text-center font-mono text-[#183D32]/70 bg-white/70 py-1 rounded">
+                  Idempotent Asynchronous Dispatch
+                </div>
+              </div>
+
+              <h3 className="text-lg font-bold text-[#183D32]">One post. Many channels.</h3>
+              <p className="mt-2 text-xs sm:text-sm text-[#183D32]/70 leading-relaxed">
+                Prepare your content and publish to multiple connected accounts.
+              </p>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-[#E4EAE6]/70">
+              <Link
+                href="/dashboard/composer"
+                className="text-xs font-semibold text-[#183D32] hover:text-[#366A58] inline-flex items-center gap-1 group"
+              >
+                Try Composer <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+          </div>
+
+          {/* CARD 4: Smart Scheduling (Mint Green) */}
+          <div className="rounded-3xl border border-[#E4EAE6] bg-white p-6 flex flex-col justify-between hover:-translate-y-1 transition-transform duration-200 shadow-sm">
+            <div>
+              {/* Custom Mini Interface Illustration */}
+              <div className="rounded-2xl bg-[#EAF7EE] p-4 h-48 border border-[#D5EFE0] flex flex-col justify-between mb-6 overflow-hidden">
+                <div className="flex items-center justify-between border-b border-[#D5EFE0] pb-1.5">
+                  <span className="text-[10px] font-bold text-[#183D32] flex items-center gap-1">
+                    <Calendar className="w-3 h-3 text-[#366A58]" /> Publishing Calendar
+                  </span>
+                  <span className="text-[9px] font-mono text-[#183D32]/70">UTC-4</span>
+                </div>
+
+                {/* Calendar Schedule Grid */}
+                <div className="space-y-1.5 py-1">
+                  <div className="flex items-center justify-between bg-white/90 p-1.5 rounded-lg border border-[#D5EFE0] text-[9px]">
+                    <span className="font-mono text-[#366A58] font-bold">Today, 2:30 PM</span>
+                    <span className="text-[#183D32] truncate max-w-[90px]">AI Workflow Breakdown</span>
+                    <span className="text-emerald-700 font-semibold bg-[#B8F0C8] px-1 rounded">Queued</span>
+                  </div>
+                  <div className="flex items-center justify-between bg-white/90 p-1.5 rounded-lg border border-[#D5EFE0] text-[9px]">
+                    <span className="font-mono text-[#366A58] font-bold">Tomorrow, 9:00 AM</span>
+                    <span className="text-[#183D32] truncate max-w-[90px]">Creator Tech Stack 2026</span>
+                    <span className="text-emerald-700 font-semibold bg-[#B8F0C8] px-1 rounded">Queued</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[9px] text-[#183D32]/70 bg-white/70 px-2 py-1 rounded-lg">
+                  <span>Persistent Cron Engine</span>
+                  <span className="font-semibold text-[#183D32]">Browser-Free Active</span>
+                </div>
+              </div>
+
+              <h3 className="text-lg font-bold text-[#183D32]">Stay consistently visible</h3>
+              <p className="mt-2 text-xs sm:text-sm text-[#183D32]/70 leading-relaxed">
+                Organize your publishing calendar and manage scheduled posts.
+              </p>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-[#E4EAE6]/70">
+              <Link
+                href="/dashboard/calendar"
+                className="text-xs font-semibold text-[#183D32] hover:text-[#366A58] inline-flex items-center gap-1 group"
+              >
+                View Calendar <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. INTEGRATIONS SECTION */}
+      <section id="integrations" className="py-24 border-t border-[#E4EAE6] bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <h2 className="text-3xl sm:text-5xl font-serif font-extrabold text-[#183D32] tracking-tight">
+              Your channels. One workflow.
+            </h2>
+            <p className="mt-4 text-base sm:text-lg text-[#183D32]/75 leading-relaxed">
+              Bring your connected accounts into one workspace and manage your publishing workflow from a single place.
+            </p>
+          </div>
+
+          {/* 9 Social Platform Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 max-w-5xl mx-auto">
+            {[
+              {
+                name: 'Instagram',
+                icon: <InstagramIcon className="w-6 h-6 text-[#E1306C]" />,
+                capability: 'Reels, Carousels & Analytics',
+                note: 'Official Meta Graph API integration with native video processing.',
+              },
+              {
+                name: 'Facebook Pages',
+                icon: <FacebookIcon className="w-6 h-6 text-[#1877F2]" />,
+                capability: 'Business Page Publishing',
+                note: 'Distribute videos and brand announcements to community feeds.',
+              },
+              {
+                name: 'YouTube',
+                icon: <YouTubeIcon className="w-6 h-6 text-[#FF0000]" />,
+                capability: 'Shorts & Long-Form Video',
+                note: 'Google Cloud OAuth 2.0 direct video pipeline with quota safety.',
+              },
+              {
+                name: 'TikTok',
+                icon: <TikTokIcon className="w-6 h-6 text-[#000000]" />,
+                capability: 'Content Posting API',
+                note: 'Upload vertical short-form creatives directly to verified creator accounts.',
+              },
+              {
+                name: 'LinkedIn',
+                icon: <LinkedInIcon className="w-6 h-6 text-[#0A66C2]" />,
+                capability: 'Thought Leadership & Pages',
+                note: 'UGC and organization share endpoints for professional distribution.',
+              },
+              {
+                name: 'X (Twitter)',
+                icon: <TwitterIcon className="w-6 h-6 text-[#183D32]" />,
+                capability: 'Tweets, Threads & Media',
+                note: 'X API v2 with PKCE security and 280-character validation.',
+              },
+              {
+                name: 'Pinterest',
+                icon: <PinterestIcon className="w-6 h-6 text-[#E60023]" />,
+                capability: 'Pins & Destination Boards',
+                note: 'API v5 high-resolution media upload with custom click links.',
+              },
+              {
+                name: 'Threads',
+                icon: <ThreadsIcon className="w-6 h-6 text-[#183D32]" />,
+                capability: 'Text Updates & Media Links',
+                note: 'Direct text distribution with native cross-platform synchronization.',
+              },
+              {
+                name: 'Bluesky',
+                icon: <BlueskyIcon className="w-6 h-6 text-[#1185FE]" />,
+                capability: 'AT Protocol Federation',
+                note: 'Decentralized social posting to connected AT Protocol profiles.',
+              },
+            ].map((platform) => (
+              <div
+                key={platform.name}
+                className="p-6 rounded-2xl bg-[#FAFAF7] border border-[#E4EAE6] hover:border-[#183D32]/30 hover:bg-white transition-all duration-200 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="p-2.5 rounded-xl bg-white border border-[#E4EAE6] shadow-2xs">
+                      {platform.icon}
+                    </div>
+                    <span className="text-[10px] font-mono font-semibold text-[#183D32]/70 bg-[#D9E8DF] px-2 py-0.5 rounded-full">
+                      OAuth 2.0
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-[#183D32]">{platform.name}</h3>
+                  <div className="text-xs font-semibold text-[#366A58] mt-0.5">
+                    {platform.capability}
+                  </div>
+                  <p className="mt-2 text-xs text-[#183D32]/65 leading-relaxed">
+                    {platform.note}
+                  </p>
+                </div>
+
+                <div className="mt-5 pt-3 border-t border-[#E4EAE6] flex items-center justify-between text-[11px] text-[#183D32]/50">
+                  <span>AES-256 Token Encryption</span>
+                  <Link href="/dashboard/accounts" className="text-[#183D32] font-semibold hover:underline">
+                    Connect →
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* How It Works Section */}
-      <section id="workflow" className="py-24 relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-xs font-semibold text-violet-400 uppercase tracking-widest">
-              Frictionless Pipeline
+      {/* 7. SECONDARY CALL-TO-ACTION (Soft Mint Background) */}
+      <section className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="rounded-3xl bg-[#D9E8DF] border border-[#C5D9CD] p-8 sm:p-14 lg:p-20 text-center relative overflow-hidden">
+          {/* Subtle decorative branching illustration */}
+          <div className="max-w-2xl mx-auto relative z-10">
+            <h2 className="text-3xl sm:text-5xl font-serif font-extrabold text-[#183D32] tracking-tight">
+              Ready to make more of every post?
             </h2>
-            <p className="mt-2 text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-              From Trend Spike to Omnichannel Publishing in 3 Steps
+            <p className="mt-5 text-base sm:text-lg text-[#183D32]/80 leading-relaxed font-normal">
+              Spend less time switching between platforms and more time creating content worth sharing.
             </p>
-            <p className="mt-4 text-base text-slate-400">
-              Stop juggling 7 different browser tabs, copying and pasting captions, and re-exporting videos.
+
+            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+              <Link
+                href="/auth/signup"
+                className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-[#183D32] hover:bg-[#122e26] text-white font-semibold text-sm transition-all duration-200 shadow-sm"
+              >
+                Get started free
+              </Link>
+              <Link
+                href="#features"
+                className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white hover:bg-[#FAFAF7] text-[#183D32] border border-[#183D32]/20 font-semibold text-sm transition-all duration-200"
+              >
+                Explore features
+              </Link>
+            </div>
+
+            <p className="mt-4 text-xs text-[#183D32]/60">
+              Free plan includes 3 accounts & 30 published posts per month.
             </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Step 1 */}
-            <div className="p-8 rounded-2xl bg-gradient-to-b from-slate-900 to-[#0F1629] border border-slate-800/90 relative group hover:border-violet-500/40 transition">
-              <div className="w-12 h-12 rounded-xl bg-violet-600/20 text-violet-400 flex items-center justify-center font-bold text-lg mb-6 border border-violet-500/30">
-                1
-              </div>
-              <h3 className="text-xl font-bold text-white mb-3">Discover Velocity Trends</h3>
-              <p className="text-sm text-slate-400 leading-relaxed">
-                Filter by country, niche, or keyword. Our system tracks breakout velocity and search interest over time so you spot viral momentum before saturation.
-              </p>
-            </div>
-
-            {/* Step 2 */}
-            <div className="p-8 rounded-2xl bg-gradient-to-b from-slate-900 to-[#0F1629] border border-slate-800/90 relative group hover:border-violet-500/40 transition">
-              <div className="w-12 h-12 rounded-xl bg-indigo-600/20 text-indigo-400 flex items-center justify-center font-bold text-lg mb-6 border border-indigo-500/30">
-                2
-              </div>
-              <h3 className="text-xl font-bold text-white mb-3">AI Content Studio</h3>
-              <p className="text-sm text-slate-400 leading-relaxed">
-                Transform any topic into viral hooks, multi-scene video scripts, platform-tailored captions, and hashtag bundles calibrated to your Brand Kit voice.
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="p-8 rounded-2xl bg-gradient-to-b from-slate-900 to-[#0F1629] border border-slate-800/90 relative group hover:border-violet-500/40 transition">
-              <div className="w-12 h-12 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center font-bold text-lg mb-6 border border-blue-500/30">
-                3
-              </div>
-              <h3 className="text-xl font-bold text-white mb-3">Publish & Queue Everywhere</h3>
-              <p className="text-sm text-slate-400 leading-relaxed">
-                Select your connected accounts. Review platform-specific previews, dispatch immediately or schedule across persistent queues with per-job retry controls.
-              </p>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* Two Workflows Breakdown */}
-      <section id="features" className="py-20 bg-slate-950/60 border-t border-slate-800/80">
+      {/* 8. PRICING SECTION */}
+      <section id="pricing" className="py-20 border-t border-[#E4EAE6] bg-[#FAFAF7]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            {/* Workflow A */}
-            <div className="p-8 sm:p-10 rounded-2xl bg-[#0F1629] border border-slate-800 relative">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-blue-500/10 text-blue-400 text-xs font-semibold mb-6">
-                Workflow A
-              </div>
-              <h3 className="text-2xl sm:text-3xl font-bold text-white">Publish My Own Content</h3>
-              <p className="mt-3 text-slate-400 text-sm leading-relaxed">
-                Already have produced videos or creatives? Upload them in 4K or 1080p, tweak captions per channel, select dozens of accounts, and monitor live publishing execution.
-              </p>
-              <ul className="mt-6 space-y-3 text-sm text-slate-300">
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                  Drag-and-drop video & image uploads with automatic aspect ratio check
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                  Custom platform captions (e.g. 280-char X vs 3,000-char LinkedIn)
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                  Schedule across timezones with persistent background queue workers
-                </li>
-              </ul>
-              <div className="mt-8">
-                <Link
-                  href="/dashboard/composer"
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-blue-400 hover:text-blue-300"
-                >
-                  Explore Composer <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            </div>
-
-            {/* Workflow B */}
-            <div className="p-8 sm:p-10 rounded-2xl bg-[#0F1629] border border-violet-500/30 relative">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-violet-500/10 text-violet-400 text-xs font-semibold mb-6">
-                Workflow B
-              </div>
-              <h3 className="text-2xl sm:text-3xl font-bold text-white">Discover Trends & Create With AI</h3>
-              <p className="mt-3 text-slate-400 text-sm leading-relaxed">
-                Eliminate writer&apos;s block. Discover what&apos;s surging in real estate, tech, finance, or entertainment. Generate complete hooks, scripts, and captions in 1 click.
-              </p>
-              <ul className="mt-6 space-y-3 text-sm text-slate-300">
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-violet-400 shrink-0" />
-                  Real Google Trends data filtered by country, niche, and velocity
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-violet-400 shrink-0" />
-                  Multi-angle hooks, scene-by-scene script breakdowns, and hashtags
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-violet-400 shrink-0" />
-                  English & Hindi multilingual support with brand kit voice adherence
-                </li>
-              </ul>
-              <div className="mt-8">
-                <Link
-                  href="/dashboard/trends"
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-violet-400 hover:text-violet-300"
-                >
-                  Explore Trend Studio <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing Section */}
-      <section id="pricing" className="py-24 relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-xs font-semibold text-violet-400 uppercase tracking-widest">
-              Simple, Predictable Plans
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <h2 className="text-3xl sm:text-5xl font-serif font-extrabold text-[#183D32] tracking-tight">
+              Simple, transparent plans.
             </h2>
-            <p className="mt-2 text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-              Scale Your Social Reach, Not Your Overhead
+            <p className="mt-4 text-base sm:text-lg text-[#183D32]/75 leading-relaxed">
+              Scale your social publishing without unpredictable fees or per-user lock-ins.
             </p>
-            <p className="mt-4 text-base text-slate-400">
-              Choose the plan built for your publishing volume. Upgrade or downgrade anytime.
-            </p>
-
-            {/* Billing Toggle */}
-            <div className="mt-8 inline-flex items-center gap-3 p-1 rounded-xl bg-slate-900 border border-slate-800">
-              <button
-                onClick={() => setBillingCycle('monthly')}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  billingCycle === 'monthly'
-                    ? 'bg-violet-600 text-white shadow'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                onClick={() => setBillingCycle('annual')}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
-                  billingCycle === 'annual'
-                    ? 'bg-violet-600 text-white shadow'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Annual <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded">Save 20%</span>
-              </button>
-            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Free Tier */}
-            <div className="p-8 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col justify-between">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+            {/* Free */}
+            <div className="rounded-3xl bg-white border border-[#E4EAE6] p-8 flex flex-col justify-between shadow-2xs">
               <div>
-                <h3 className="text-xl font-bold text-white">Starter Free</h3>
-                <p className="text-xs text-slate-400 mt-1">For individual creators starting their publishing workflow.</p>
+                <h3 className="text-lg font-bold text-[#183D32]">Starter</h3>
+                <p className="text-xs text-[#183D32]/65 mt-1">For creators building initial momentum.</p>
                 <div className="mt-6 flex items-baseline gap-1">
-                  <span className="text-4xl font-extrabold text-white">$0</span>
-                  <span className="text-xs text-slate-400">/month</span>
+                  <span className="text-4xl font-extrabold text-[#183D32]">$0</span>
+                  <span className="text-xs text-[#183D32]/50">/month</span>
                 </div>
-                <ul className="mt-8 space-y-3.5 text-xs text-slate-300">
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> 3 Connected Social Accounts
+                <ul className="mt-6 space-y-3 text-xs text-[#183D32]/80">
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#366A58]" /> 3 Connected Social Accounts
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> 30 Published Posts / Month
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#366A58]" /> 30 Published Posts / Month
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> 50 AI Text Generations
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#366A58]" /> 50 AI Text Generations
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> Basic Trend Discovery
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#366A58]" /> Google Trends Velocity
                   </li>
                 </ul>
               </div>
-              <div className="mt-8">
-                <Link
-                  href="/auth/signup"
-                  className="block w-full py-2.5 text-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition"
-                >
-                  Get Started Free
-                </Link>
-              </div>
+              <Link
+                href="/auth/signup"
+                className="mt-8 block w-full py-2.5 rounded-full border border-[#183D32]/20 hover:bg-[#FAFAF7] text-center text-xs font-semibold text-[#183D32] transition"
+              >
+                Start free
+              </Link>
             </div>
 
-            {/* Pro Tier (Popular) */}
-            <div className="p-8 rounded-2xl bg-gradient-to-b from-[#161F36] to-[#0F1629] border-2 border-violet-500 relative flex flex-col justify-between shadow-2xl shadow-violet-950/40">
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-violet-600 text-white text-[11px] font-bold tracking-wide uppercase shadow">
+            {/* Pro Creator */}
+            <div className="rounded-3xl bg-white border-2 border-[#183D32] p-8 flex flex-col justify-between shadow-md relative">
+              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[#B8F0C8] text-[#183D32] text-[10px] font-bold uppercase tracking-wider">
                 Most Popular
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">Pro Creator</h3>
-                <p className="text-xs text-slate-300 mt-1">For serious creators and growing personal brands.</p>
+                <h3 className="text-lg font-bold text-[#183D32]">Pro Creator</h3>
+                <p className="text-xs text-[#183D32]/65 mt-1">For active creators and personal brands.</p>
                 <div className="mt-6 flex items-baseline gap-1">
-                  <span className="text-4xl font-extrabold text-white">
-                    {billingCycle === 'annual' ? '$29' : '$36'}
-                  </span>
-                  <span className="text-xs text-slate-400">/month</span>
+                  <span className="text-4xl font-extrabold text-[#183D32]">$29</span>
+                  <span className="text-xs text-[#183D32]/50">/month</span>
                 </div>
-                <ul className="mt-8 space-y-3.5 text-xs text-slate-200">
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-violet-400" /> 25 Connected Social Accounts
+                <ul className="mt-6 space-y-3 text-xs text-[#183D32]/90">
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="w-4 h-4 text-[#183D32]" /> 25 Connected Social Accounts
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-violet-400" /> 500 Posts / Month
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="w-4 h-4 text-[#183D32]" /> 500 Published Posts / Month
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-violet-400" /> 300 AI Generations (Scripts + Captions)
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="w-4 h-4 text-[#183D32]" /> 300 AI Generations (Scripts & Tags)
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-violet-400" /> Full Google Trends Velocity Engine
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="w-4 h-4 text-[#183D32]" /> Persistent Queue & Retry Workers
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-violet-400" /> Persistent Background Queue & Retries
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-violet-400" /> Custom Brand Voice Injection
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="w-4 h-4 text-[#183D32]" /> Custom Brand Voice Persona
                   </li>
                 </ul>
               </div>
-              <div className="mt-8">
-                <Link
-                  href="/auth/signup?plan=pro"
-                  className="block w-full py-2.5 text-center rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs shadow-lg shadow-violet-600/30 transition"
-                >
-                  Start 14-Day Pro Trial
-                </Link>
-              </div>
+              <Link
+                href="/auth/signup?plan=pro"
+                className="mt-8 block w-full py-2.5 rounded-full bg-[#B8F0C8] hover:bg-[#a6e6b8] text-center text-xs font-semibold text-[#183D32] transition shadow-xs"
+              >
+                Start 14-day trial
+              </Link>
             </div>
 
-            {/* Agency Tier */}
-            <div className="p-8 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-col justify-between">
+            {/* Agency */}
+            <div className="rounded-3xl bg-white border border-[#E4EAE6] p-8 flex flex-col justify-between shadow-2xs">
               <div>
-                <h3 className="text-xl font-bold text-white">Agency & Team</h3>
-                <p className="text-xs text-slate-400 mt-1">For agencies managing client portfolios and multiple brands.</p>
+                <h3 className="text-lg font-bold text-[#183D32]">Agency</h3>
+                <p className="text-xs text-[#183D32]/65 mt-1">For marketing agencies & multi-client teams.</p>
                 <div className="mt-6 flex items-baseline gap-1">
-                  <span className="text-4xl font-extrabold text-white">
-                    {billingCycle === 'annual' ? '$89' : '$109'}
-                  </span>
-                  <span className="text-xs text-slate-400">/month</span>
+                  <span className="text-4xl font-extrabold text-[#183D32]">$89</span>
+                  <span className="text-xs text-[#183D32]/50">/month</span>
                 </div>
-                <ul className="mt-8 space-y-3.5 text-xs text-slate-300">
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> 100+ Connected Accounts
+                <ul className="mt-6 space-y-3 text-xs text-[#183D32]/80">
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#366A58]" /> 100+ Connected Accounts
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> Unlimited Publishing & Scheduling
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#366A58]" /> Unlimited Posts & Queued Delivery
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> Multi-Workspace Client Isolation
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#366A58]" /> Multi-Workspace Client Isolation
                   </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> Team Roles (Admin, Editor, Viewer)
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> Content Approval Workflows
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <Check className="h-4 w-4 text-emerald-400" /> Dedicated API Quota Support
+                  <li className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-[#366A58]" /> Content Approval Sign-Off Flow
                   </li>
                 </ul>
               </div>
-              <div className="mt-8">
-                <Link
-                  href="/auth/signup?plan=agency"
-                  className="block w-full py-2.5 text-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition"
-                >
-                  Get Agency Access
-                </Link>
-              </div>
+              <Link
+                href="/auth/signup?plan=agency"
+                className="mt-8 block w-full py-2.5 rounded-full border border-[#183D32]/20 hover:bg-[#FAFAF7] text-center text-xs font-semibold text-[#183D32] transition"
+              >
+                Get Agency Access
+              </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* FAQ Accordion Section */}
-      <section id="faq" className="py-20 border-t border-slate-800/80 bg-slate-950/40">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* 9. FAQ SECTION */}
+      <section id="faq" className="py-20 border-t border-[#E4EAE6] bg-white">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-12">
-            <h2 className="text-xs font-semibold text-violet-400 uppercase tracking-widest">
-              Got Questions?
-            </h2>
-            <p className="mt-2 text-3xl font-extrabold text-white tracking-tight">
+            <h2 className="text-3xl font-serif font-extrabold text-[#183D32]">
               Frequently Asked Questions
-            </p>
+            </h2>
           </div>
 
           <div className="space-y-4">
-            {faqs.map((faq, index) => (
-              <div
-                key={index}
-                className="rounded-xl border border-slate-800 bg-slate-900/60 overflow-hidden"
-              >
-                <button
-                  onClick={() => toggleFaq(index)}
-                  className="w-full px-6 py-4 text-left flex items-center justify-between text-sm font-semibold text-slate-200 hover:text-white transition"
-                >
-                  <span>{faq.q}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-slate-400 transition-transform ${
-                      openFaq === index ? 'rotate-180 text-violet-400' : ''
-                    }`}
-                  />
-                </button>
-                {openFaq === index && (
-                  <div className="px-6 pb-4 text-xs sm:text-sm text-slate-400 leading-relaxed border-t border-slate-800/40 pt-3">
-                    {faq.a}
-                  </div>
-                )}
+            {[
+              {
+                q: 'How does TrendPost AI discover trending topics?',
+                a: 'We monitor Google Trends velocity metrics and related query spikes across 12+ industry categories (tech, finance, real estate, fitness, business, etc.) to detect breakout topics before saturation.',
+              },
+              {
+                q: 'Are my social media passwords stored on your servers?',
+                a: 'Never. TrendPost AI strictly utilizes official OAuth 2.0 authorization flows. You grant publishing permissions through the official platform login screen, and we store encrypted access tokens server-side using AES-256-GCM.',
+              },
+              {
+                q: 'Can I connect multiple accounts from the same platform?',
+                a: 'Yes. Whether you manage 2 personal profiles or 100 client accounts, our multi-account architecture isolates permissions, rate limits, and publishing queues cleanly.',
+              },
+              {
+                q: 'What languages does the AI Studio support?',
+                a: 'We natively generate hooks, scene-by-scene video scripts, and platform captions in both English and Hindi (हिंदी), with an architecture supporting expanded international languages.',
+              },
+            ].map((faq, idx) => (
+              <div key={idx} className="rounded-2xl border border-[#E4EAE6] p-6 bg-[#FAFAF7]">
+                <h3 className="text-sm font-bold text-[#183D32]">{faq.q}</h3>
+                <p className="mt-2 text-xs sm:text-sm text-[#183D32]/75 leading-relaxed">
+                  {faq.a}
+                </p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Bottom CTA Banner */}
-      <section className="py-20 relative overflow-hidden bg-gradient-to-r from-violet-950/40 via-slate-900 to-indigo-950/40 border-t border-slate-800">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white">
-            Ready to Automate Your Social Media Operations?
-          </h2>
-          <p className="mt-4 text-slate-300 max-w-xl mx-auto text-sm sm:text-base">
-            Join forward-thinking creators, marketing teams, and agency owners who publish once and reach millions everywhere.
-          </p>
-          <div className="mt-8 flex justify-center">
-            <Link
-              href="/auth/signup"
-              className="px-8 py-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm shadow-xl shadow-violet-600/30 transition flex items-center gap-2"
-            >
-              Get Started for Free <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t border-slate-800 bg-[#060910] text-slate-400 py-12 text-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-lg bg-violet-600 flex items-center justify-center">
-              <Sparkles className="h-3.5 w-3.5 text-white" />
+      {/* 10. FOOTER */}
+      <footer className="border-t border-[#E4EAE6] bg-[#FAFAF7] text-[#183D32] py-14 text-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 pb-12 border-b border-[#E4EAE6]">
+            {/* Col 1: Brand Info */}
+            <div className="col-span-2 space-y-3">
+              <Link href="/" className="flex items-center gap-2">
+                <TrendPostLogo className="w-7 h-7" />
+                <span className="text-base font-bold text-[#183D32]">TrendPost AI</span>
+              </Link>
+              <p className="text-xs text-[#183D32]/65 max-w-sm leading-relaxed">
+                The intelligent social media command center for creators and agencies. Discover what&apos;s trending, generate with AI, and publish to every channel simultaneously.
+              </p>
+              <div className="pt-2 text-[11px] font-mono text-[#366A58]">
+                Protected by AES-256-GCM Token Encryption
+              </div>
             </div>
-            <span className="text-sm font-bold text-white">TrendPost AI</span>
-            <span className="text-slate-600">|</span>
-            <span className="text-slate-500">Autonomous Social Publishing & Trend Discovery SaaS</span>
+
+            {/* Col 2: Product */}
+            <div className="space-y-2.5">
+              <div className="font-bold text-[#183D32] text-xs">Product</div>
+              <ul className="space-y-1.5 text-[#183D32]/70">
+                <li><Link href="/dashboard" className="hover:text-[#183D32]">Dashboard</Link></li>
+                <li><Link href="/dashboard/composer" className="hover:text-[#183D32]">Content Composer</Link></li>
+                <li><Link href="/dashboard/trends" className="hover:text-[#183D32]">Trend Discovery</Link></li>
+                <li><Link href="/dashboard/studio" className="hover:text-[#183D32]">AI Content Studio</Link></li>
+                <li><Link href="/dashboard/calendar" className="hover:text-[#183D32]">Publishing Calendar</Link></li>
+              </ul>
+            </div>
+
+            {/* Col 3: Integrations */}
+            <div className="space-y-2.5">
+              <div className="font-bold text-[#183D32] text-xs">Integrations</div>
+              <ul className="space-y-1.5 text-[#183D32]/70">
+                <li><Link href="/dashboard/accounts" className="hover:text-[#183D32]">Instagram & Facebook</Link></li>
+                <li><Link href="/dashboard/accounts" className="hover:text-[#183D32]">YouTube Shorts</Link></li>
+                <li><Link href="/dashboard/accounts" className="hover:text-[#183D32]">TikTok Posting</Link></li>
+                <li><Link href="/dashboard/accounts" className="hover:text-[#183D32]">LinkedIn & X</Link></li>
+                <li><Link href="/dashboard/accounts" className="hover:text-[#183D32]">Pinterest</Link></li>
+              </ul>
+            </div>
+
+            {/* Col 4: Resources & Legal */}
+            <div className="space-y-2.5">
+              <div className="font-bold text-[#183D32] text-xs">Resources & Legal</div>
+              <ul className="space-y-1.5 text-[#183D32]/70">
+                <li><Link href="#pricing" className="hover:text-[#183D32]">Pricing Plans</Link></li>
+                <li><Link href="#faq" className="hover:text-[#183D32]">FAQ</Link></li>
+                <li><Link href="/privacy" className="hover:text-[#183D32]">Privacy Policy</Link></li>
+                <li><Link href="/terms" className="hover:text-[#183D32]">Terms of Service</Link></li>
+                <li><Link href="/contact" className="hover:text-[#183D32]">Contact Support</Link></li>
+              </ul>
+            </div>
           </div>
 
-          <div className="flex items-center gap-6">
-            <Link href="/privacy" className="hover:text-slate-200 transition">
-              Privacy Policy
-            </Link>
-            <Link href="/terms" className="hover:text-slate-200 transition">
-              Terms of Service
-            </Link>
-            <Link href="/contact" className="hover:text-slate-200 transition">
-              Contact & Support
-            </Link>
-            <Link href="/docs/api" className="hover:text-slate-200 transition">
-              API Documentation
-            </Link>
-          </div>
-
-          <div className="text-slate-500">
-            © 2026 TrendPost AI. Built with official OAuth 2.0 platform APIs.
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[#183D32]/50 text-[11px] gap-4">
+            <div>
+              © 2026 TrendPost AI. All rights reserved. Built with official platform APIs.
+            </div>
+            <div>
+              Designed with Buffer-inspired editorial minimalism.
+            </div>
           </div>
         </div>
       </footer>
