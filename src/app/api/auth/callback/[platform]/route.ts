@@ -44,8 +44,10 @@ export async function GET(
         process.env.INSTAGRAM_APP_SECRET ||
         process.env.META_APP_SECRET ||
         process.env.META_CLIENT_SECRET;
-      const redirectUri =
+      // Canonical HTTPS Redirect URI (strictly trimmed, no trailing slash)
+      const rawRedirect =
         process.env.INSTAGRAM_REDIRECT_URI || `${baseUrl}/api/auth/callback/instagram`;
+      const redirectUri = rawRedirect.trim().replace(/\/+$/, '');
 
       if (!appId || !appSecret) {
         return NextResponse.redirect(

@@ -29,9 +29,10 @@ export async function GET(
         );
       }
 
-      // Canonical HTTPS Redirect URI
-      const redirectUri =
+      // Canonical HTTPS Redirect URI (strictly trimmed, no trailing slash)
+      const rawRedirect =
         process.env.INSTAGRAM_REDIRECT_URI || `${baseUrl}/api/auth/callback/instagram`;
+      const redirectUri = rawRedirect.trim().replace(/\/+$/, '');
 
       // Official Instagram API permissions for Business & Creator publishing/insights
       const scopes = [
