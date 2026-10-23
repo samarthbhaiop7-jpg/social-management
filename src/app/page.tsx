@@ -61,20 +61,270 @@ function TrendPostLogo({ className = 'w-7 h-7' }: { className?: string }) {
   );
 }
 
-interface FloatingIconConfig {
+interface ConstellationIconItem {
   id: string;
   name: string;
   icon: React.ReactNode;
   bg: string;
   border: string;
-  textColor: string;
-  baseX: number; // percentage from center
-  baseY: number; // percentage from center
-  factorX: number;
-  factorY: number;
-  rotateBase: number;
-  rotateFactor: number;
-  floatClass: string;
+  leftPercent: number; // 0 to 100% horizontal placement
+  topPercent: number; // 0 to 100% vertical placement
+  boxSize: string; // Tailwind size classes (responsive)
+  factorX: number; // parallax shift X intensity
+  factorY: number; // parallax shift Y intensity
+  rotateBase: number; // resting tilt in degrees
+  rotateFactor: number; // parallax tilt intensity
+  floatClass: string; // gentle idle animation
+}
+
+const HERO_CONSTELLATION_ITEMS: ConstellationIconItem[] = [
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    icon: <InstagramIcon className="w-4 h-4 sm:w-5 sm:h-5 text-[#E1306C]" />,
+    bg: 'bg-white',
+    border: 'border-[#FAD7E0] hover:border-[#E1306C]/40',
+    leftPercent: 6,
+    topPercent: 24,
+    boxSize: 'w-8 h-8 sm:w-11 sm:h-11',
+    factorX: 13,
+    factorY: 10,
+    rotateBase: -4,
+    rotateFactor: 5,
+    floatClass: 'animate-float-1',
+  },
+  {
+    id: 'threads',
+    name: 'Threads',
+    icon: <ThreadsIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#183D32]" />,
+    bg: 'bg-white',
+    border: 'border-[#E4EAE6] hover:border-[#183D32]/40',
+    leftPercent: 17,
+    topPercent: 68,
+    boxSize: 'w-7.5 h-7.5 sm:w-9.5 sm:h-9.5',
+    factorX: -9,
+    factorY: 11,
+    rotateBase: 3,
+    rotateFactor: -4,
+    floatClass: 'animate-float-2',
+  },
+  {
+    id: 'tiktok',
+    name: 'TikTok',
+    icon: <TikTokIcon className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 text-black" />,
+    bg: 'bg-white',
+    border: 'border-[#E5E9E7] hover:border-black/30',
+    leftPercent: 28,
+    topPercent: 18,
+    boxSize: 'w-8 h-8 sm:w-10 sm:h-10',
+    factorX: 11,
+    factorY: -8,
+    rotateBase: -5,
+    rotateFactor: 6,
+    floatClass: 'animate-float-3',
+  },
+  {
+    id: 'youtube',
+    name: 'YouTube',
+    icon: <YouTubeIcon className="w-4.5 h-4.5 sm:w-5.5 sm:h-5.5 text-[#FF0000]" />,
+    bg: 'bg-white',
+    border: 'border-[#FDDCDC] hover:border-[#FF0000]/40',
+    leftPercent: 40,
+    topPercent: 66,
+    boxSize: 'w-9 h-9 sm:w-12 sm:h-12',
+    factorX: -10,
+    factorY: 13,
+    rotateBase: 4,
+    rotateFactor: -4,
+    floatClass: 'animate-float-1',
+  },
+  {
+    id: 'bluesky',
+    name: 'Bluesky',
+    icon: <BlueskyIcon className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 text-[#1185FE]" />,
+    bg: 'bg-white',
+    border: 'border-[#D6EAFC] hover:border-[#1185FE]/40',
+    leftPercent: 51,
+    topPercent: 16,
+    boxSize: 'w-7.5 h-7.5 sm:w-9.5 sm:h-9.5',
+    factorX: 9,
+    factorY: -10,
+    rotateBase: -3,
+    rotateFactor: 5,
+    floatClass: 'animate-float-2',
+  },
+  {
+    id: 'linkedin',
+    name: 'LinkedIn',
+    icon: <LinkedInIcon className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 text-[#0A66C2]" />,
+    bg: 'bg-white',
+    border: 'border-[#D8E7F6] hover:border-[#0A66C2]/40',
+    leftPercent: 62,
+    topPercent: 64,
+    boxSize: 'w-8 h-8 sm:w-10 sm:h-10',
+    factorX: -11,
+    factorY: 9,
+    rotateBase: 3,
+    rotateFactor: -5,
+    floatClass: 'animate-float-3',
+  },
+  {
+    id: 'x',
+    name: 'X',
+    icon: <TwitterIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#183D32]" />,
+    bg: 'bg-white',
+    border: 'border-[#E4EAE6] hover:border-[#183D32]/40',
+    leftPercent: 73,
+    topPercent: 20,
+    boxSize: 'w-7.5 h-7.5 sm:w-9.5 sm:h-9.5',
+    factorX: 10,
+    factorY: -9,
+    rotateBase: -4,
+    rotateFactor: 4,
+    floatClass: 'animate-float-1',
+  },
+  {
+    id: 'pinterest',
+    name: 'Pinterest',
+    icon: <PinterestIcon className="w-4 h-4 sm:w-5 sm:h-5 text-[#E60023]" />,
+    bg: 'bg-white',
+    border: 'border-[#FDDADB] hover:border-[#E60023]/40',
+    leftPercent: 84,
+    topPercent: 66,
+    boxSize: 'w-8 h-8 sm:w-11 sm:h-11',
+    factorX: -12,
+    factorY: 11,
+    rotateBase: 4,
+    rotateFactor: -5,
+    floatClass: 'animate-float-2',
+  },
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    icon: <FacebookIcon className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 text-[#1877F2]" />,
+    bg: 'bg-white',
+    border: 'border-[#DCE8F8] hover:border-[#1877F2]/40',
+    leftPercent: 94,
+    topPercent: 24,
+    boxSize: 'w-7.5 h-7.5 sm:w-9.5 sm:h-9.5',
+    factorX: 8,
+    factorY: -11,
+    rotateBase: -3,
+    rotateFactor: 4,
+    floatClass: 'animate-float-3',
+  },
+];
+
+function HeroConstellation({ heroRef }: { heroRef: React.RefObject<HTMLDivElement | null> }) {
+  const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const targetPos = useRef({ x: 0, y: 0 });
+  const currentPos = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const heroEl = heroRef.current;
+    if (!heroEl) return;
+
+    let animId: number;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      // Respect accessibility reduced-motion & touch-only devices
+      if (
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        !window.matchMedia('(pointer: fine)').matches
+      ) {
+        return;
+      }
+
+      const rect = heroEl.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const normX = (e.clientX - centerX) / (rect.width / 2);
+      const normY = (e.clientY - centerY) / (rect.height / 2);
+
+      targetPos.current = {
+        x: Math.max(-1, Math.min(1, normX)),
+        y: Math.max(-1, Math.min(1, normY)),
+      };
+    };
+
+    const handleMouseLeave = () => {
+      targetPos.current = { x: 0, y: 0 };
+    };
+
+    heroEl.addEventListener('mousemove', handleMouseMove);
+    heroEl.addEventListener('mouseleave', handleMouseLeave);
+
+    const updateMotion = () => {
+      // Smooth spring lerp easing towards cursor target
+      currentPos.current.x += (targetPos.current.x - currentPos.current.x) * 0.08;
+      currentPos.current.y += (targetPos.current.y - currentPos.current.y) * 0.08;
+
+      HERO_CONSTELLATION_ITEMS.forEach((item, idx) => {
+        const el = itemRefs.current[idx];
+        if (el) {
+          // Dynamic proximity weighting so icons closer to cursor react with slightly greater intensity
+          const itemNormX = (item.leftPercent - 50) / 50;
+          const dist = Math.hypot(currentPos.current.x - itemNormX, currentPos.current.y);
+          const proximityWeight = 1 + Math.max(0, (1 - dist * 0.5) * 0.35);
+
+          const shiftX = currentPos.current.x * item.factorX * proximityWeight;
+          const shiftY = currentPos.current.y * item.factorY * proximityWeight;
+          const rotation = item.rotateBase + currentPos.current.x * item.rotateFactor;
+
+          el.style.transform = `translate3d(calc(-50% + ${shiftX.toFixed(2)}px), calc(-50% + ${shiftY.toFixed(2)}px), 0) rotate(${rotation.toFixed(2)}deg)`;
+        }
+      });
+
+      animId = requestAnimationFrame(updateMotion);
+    };
+
+    animId = requestAnimationFrame(updateMotion);
+
+    return () => {
+      heroEl.removeEventListener('mousemove', handleMouseMove);
+      heroEl.removeEventListener('mouseleave', handleMouseLeave);
+      cancelAnimationFrame(animId);
+    };
+  }, [heroRef]);
+
+  return (
+    <div
+      aria-label="Supported social media platforms"
+      className="relative w-full max-w-xl sm:max-w-2xl mx-auto h-24 sm:h-32 my-3 sm:my-5 select-none pointer-events-none"
+    >
+      {HERO_CONSTELLATION_ITEMS.map((item, idx) => (
+        <div
+          key={item.id}
+          ref={(el) => {
+            itemRefs.current[idx] = el;
+          }}
+          className="absolute will-change-transform"
+          style={{
+            left: `${item.leftPercent}%`,
+            top: `${item.topPercent}%`,
+            transform: `translate3d(-50%, -50%, 0) rotate(${item.rotateBase}deg)`,
+          }}
+        >
+          {/* Gentle continuous float wrapper */}
+          <div className={`transition-transform duration-300 ${item.floatClass}`}>
+            {/* Interactive tile badge */}
+            <div
+              className={`pointer-events-auto group relative cursor-pointer ${item.boxSize} ${item.bg} ${item.border} border rounded-2xl shadow-sm hover:shadow-lg flex items-center justify-center transition-all duration-200 ease-out hover:scale-115 hover:-translate-y-1.5`}
+            >
+              {item.icon}
+
+              {/* Platform Name Tooltip */}
+              <div className="absolute -top-7 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-150 pointer-events-none z-30 transform group-hover:-translate-y-0.5">
+                <span className="text-[10px] font-semibold tracking-tight bg-[#183D32] text-[#FAFAF7] px-2 py-0.5 rounded-full shadow-md whitespace-nowrap">
+                  {item.name}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export default function LandingPage() {
@@ -87,11 +337,8 @@ export default function LandingPage() {
   // Email input state
   const [emailInput, setEmailInput] = useState('');
 
-  // Hero Parallax Setup
+  // Hero Section Ref
   const heroRef = useRef<HTMLDivElement>(null);
-  const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
-  const [lerpedPos, setLerpedPos] = useState({ x: 0, y: 0 });
-  const animFrameRef = useRef<number | null>(null);
 
   // Toggle Dropdown
   const handleDropdownToggle = (menu: string) => {
@@ -110,42 +357,6 @@ export default function LandingPage() {
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
-  // Parallax Spring/Lerp Loop
-  useEffect(() => {
-    let currentX = 0;
-    let currentY = 0;
-
-    const animate = () => {
-      // Smooth interpolation (lerp factor 0.08)
-      currentX += (cursorPos.x - currentX) * 0.08;
-      currentY += (cursorPos.y - currentY) * 0.08;
-      setLerpedPos({ x: currentX, y: currentY });
-      animFrameRef.current = requestAnimationFrame(animate);
-    };
-
-    animFrameRef.current = requestAnimationFrame(animate);
-
-    return () => {
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    };
-  }, [cursorPos]);
-
-  // Mouse move handler for hero
-  const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!heroRef.current) return;
-    const rect = heroRef.current.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    // Normalize between -1 and 1
-    const normX = (e.clientX - centerX) / (rect.width / 2);
-    const normY = (e.clientY - centerY) / (rect.height / 2);
-    setCursorPos({ x: Math.max(-1, Math.min(1, normX)), y: Math.max(-1, Math.min(1, normY)) });
-  };
-
-  const handleHeroMouseLeave = () => {
-    setCursorPos({ x: 0, y: 0 });
-  };
-
   // Email form submit
   const handleEmailSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,145 +366,6 @@ export default function LandingPage() {
       router.push('/auth/signup');
     }
   };
-
-  // Constellation of 9 platforms around the hero headline & signup
-  const constellationIcons: FloatingIconConfig[] = [
-    {
-      id: 'instagram',
-      name: 'Instagram',
-      icon: <InstagramIcon className="w-5 h-5 text-[#E1306C]" />,
-      bg: 'bg-white',
-      border: 'border-[#F2D8D4]',
-      textColor: 'text-[#E1306C]',
-      baseX: -42,
-      baseY: -32,
-      factorX: 24,
-      factorY: 18,
-      rotateBase: -6,
-      rotateFactor: 8,
-      floatClass: 'animate-float-1',
-    },
-    {
-      id: 'youtube',
-      name: 'YouTube',
-      icon: <YouTubeIcon className="w-5 h-5 text-[#FF0000]" />,
-      bg: 'bg-white',
-      border: 'border-[#F4D7D7]',
-      textColor: 'text-[#FF0000]',
-      baseX: 43,
-      baseY: -30,
-      factorX: -22,
-      factorY: 16,
-      rotateBase: 7,
-      rotateFactor: -7,
-      floatClass: 'animate-float-2',
-    },
-    {
-      id: 'x',
-      name: 'X',
-      icon: <TwitterIcon className="w-4 h-4 text-[#183D32]" />,
-      bg: 'bg-white',
-      border: 'border-[#D9E8DF]',
-      textColor: 'text-[#183D32]',
-      baseX: 45,
-      baseY: 4,
-      factorX: -26,
-      factorY: -14,
-      rotateBase: -4,
-      rotateFactor: 6,
-      floatClass: 'animate-float-3',
-    },
-    {
-      id: 'linkedin',
-      name: 'LinkedIn',
-      icon: <LinkedInIcon className="w-5 h-5 text-[#0A66C2]" />,
-      bg: 'bg-white',
-      border: 'border-[#D6E3F4]',
-      textColor: 'text-[#0A66C2]',
-      baseX: -46,
-      baseY: 2,
-      factorX: 28,
-      factorY: -16,
-      rotateBase: 5,
-      rotateFactor: -6,
-      floatClass: 'animate-float-2',
-    },
-    {
-      id: 'tiktok',
-      name: 'TikTok',
-      icon: <TikTokIcon className="w-4 h-4 text-[#000000]" />,
-      bg: 'bg-white',
-      border: 'border-[#D9E8DF]',
-      textColor: 'text-[#183D32]',
-      baseX: -36,
-      baseY: 34,
-      factorX: 18,
-      factorY: -22,
-      rotateBase: -7,
-      rotateFactor: 8,
-      floatClass: 'animate-float-1',
-    },
-    {
-      id: 'pinterest',
-      name: 'Pinterest',
-      icon: <PinterestIcon className="w-5 h-5 text-[#E60023]" />,
-      bg: 'bg-white',
-      border: 'border-[#F8D8DC]',
-      textColor: 'text-[#E60023]',
-      baseX: 38,
-      baseY: 35,
-      factorX: -20,
-      factorY: -18,
-      rotateBase: 6,
-      rotateFactor: -8,
-      floatClass: 'animate-float-3',
-    },
-    {
-      id: 'facebook',
-      name: 'Facebook',
-      icon: <FacebookIcon className="w-5 h-5 text-[#1877F2]" />,
-      bg: 'bg-white',
-      border: 'border-[#D4E3F7]',
-      textColor: 'text-[#1877F2]',
-      baseX: 24,
-      baseY: -44,
-      factorX: -14,
-      factorY: 20,
-      rotateBase: -3,
-      rotateFactor: 5,
-      floatClass: 'animate-float-1',
-    },
-    {
-      id: 'threads',
-      name: 'Threads',
-      icon: <ThreadsIcon className="w-4 h-4 text-[#183D32]" />,
-      bg: 'bg-white',
-      border: 'border-[#D9E8DF]',
-      textColor: 'text-[#183D32]',
-      baseX: -24,
-      baseY: -42,
-      factorX: 16,
-      factorY: 18,
-      rotateBase: 4,
-      rotateFactor: -5,
-      floatClass: 'animate-float-2',
-    },
-    {
-      id: 'bluesky',
-      name: 'Bluesky',
-      icon: <BlueskyIcon className="w-5 h-5 text-[#1185FE]" />,
-      bg: 'bg-white',
-      border: 'border-[#D7EBFC]',
-      textColor: 'text-[#1185FE]',
-      baseX: 2,
-      baseY: 46,
-      factorX: 10,
-      factorY: -22,
-      rotateBase: -2,
-      rotateFactor: 4,
-      floatClass: 'animate-float-3',
-    },
-  ];
 
   // Customer Trust Wordmarks
   const customerWordmarks = [
@@ -652,37 +724,8 @@ export default function LandingPage() {
       {/* 3. MAIN HERO: THE SIGNATURE INTERACTIVE FEATURE */}
       <section
         ref={heroRef}
-        onMouseMove={handleHeroMouseMove}
-        onMouseLeave={handleHeroMouseLeave}
         className="relative pt-24 pb-28 sm:pt-32 sm:pb-36 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center overflow-hidden"
       >
-        {/* Floating Social Platform Constellation */}
-        <div className="absolute inset-0 pointer-events-none hidden sm:block">
-          {constellationIcons.map((item) => {
-            // Apply cursor parallax shift
-            const shiftX = lerpedPos.x * item.factorX;
-            const shiftY = lerpedPos.y * item.factorY;
-            const rotation = item.rotateBase + lerpedPos.x * item.rotateFactor;
-
-            return (
-              <div
-                key={item.id}
-                className={`absolute top-1/2 left-1/2 transition-transform duration-100 ease-out will-change-transform ${item.floatClass}`}
-                style={{
-                  transform: `translate3d(calc(-50% + ${item.baseX}vw + ${shiftX}px), calc(-50% + ${item.baseY}vh + ${shiftY}px), 0) rotate(${rotation}deg)`,
-                }}
-              >
-                <div
-                  className={`pointer-events-auto p-2.5 sm:p-3 rounded-2xl ${item.bg} ${item.border} border shadow-md hover:shadow-lg hover:scale-110 transition-all duration-200 flex items-center justify-center`}
-                  title={item.name}
-                >
-                  {item.icon}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
         {/* Central Clean Reading Area */}
         <div className="relative z-10 max-w-3xl mx-auto">
           {/* Confident Two-line Editorial Headline */}
@@ -691,8 +734,11 @@ export default function LandingPage() {
             Everywhere.
           </h1>
 
+          {/* Interactive Constellation of Social Media Icons between Headline & Subtitle */}
+          <HeroConstellation heroRef={heroRef} />
+
           {/* Subtitle */}
-          <p className="mt-8 text-lg sm:text-xl text-[#183D32]/80 max-w-xl mx-auto leading-relaxed font-normal">
+          <p className="mt-2 sm:mt-3 text-lg sm:text-xl text-[#183D32]/80 max-w-xl mx-auto leading-relaxed font-normal">
             Discover trends, create content with AI, and publish across your social channels — all from one workspace.
           </p>
 

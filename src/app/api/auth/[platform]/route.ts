@@ -11,19 +11,72 @@ export async function GET(
 
   // Map platform to official OAuth authorization URLs
   let authUrl = '';
+  let cookieStateName = '';
 
   switch (platform) {
-    case 'instagram':
-    case 'facebook': {
-      const clientId = process.env.META_CLIENT_ID;
+    case 'instagram': {
+      // 1. Official Instagram API Login (Instagram Login for Business)
+      const clientId =
+        process.env.INSTAGRAM_APP_ID ||
+        process.env.META_APP_ID ||
+        process.env.META_CLIENT_ID;
+
       if (!clientId) {
-        return NextResponse.redirect(`${baseUrl}/dashboard/accounts?error=missing_meta_credentials`);
+        return NextResponse.redirect(
+          `${baseUrl}/dashboard/accounts?error=missing_instagram_credentials&message=${encodeURIComponent(
+            'INSTAGRAM_APP_ID is not configured in .env.local'
+          )}`
+        );
       }
-      const redirectUri = encodeURIComponent(`${baseUrl}/api/auth/callback/meta`);
-      const scopes = encodeURIComponent(
-        'instagram_basic,instagram_content_publish,instagram_manage_insights,pages_show_list,pages_read_engagement,pages_manage_posts'
-      );
-      authUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${clientId}&redirect_uri=${redirectUri}&state=${state}&scope=${scopes}`;
+
+      // Canonical HTTPS Redirect URI
+      const redirectUri =
+        process.env.INSTAGRAM_REDIRECT_URI || `${baseUrl}/api/auth/callback/instagram`;
+
+      // Official Instagram API permissions for Business & Creator publishing/insights
+      const scopes = [
+        'instagram_business_basic',
+        'instagram_business_content_publish',
+        'instagram_business_manage_messages',
+        'instagram_business_manage_comments',
+      ].join(',');
+
+      // Official Instagram OAuth authorization dialog
+      authUrl = `https://www.instagram.com/oauth/authorize?enable_fb_login=0&force_authentication=1&client_id=${clientId}&redirect_uri=${encodeURIComponent(
+        redirectUri
+      )}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${state}`;
+      cookieStateName = 'oauth_state_instagram';
+      break;
+    }
+
+    case 'facebook':
+    case 'meta': {
+      const clientId = process.env.META_APP_ID || process.env.META_CLIENT_ID;
+      if (!clientId) {
+        return NextResponse.redirect(
+          `${baseUrl}/dashboard/accounts?error=missing_meta_credentials&message=${encodeURIComponent(
+            'META_APP_ID is not configured in .env.local'
+          )}`
+        );
+      }
+
+      const redirectUri =
+        process.env.META_REDIRECT_URI || `${baseUrl}/api/auth/callback/meta`;
+
+      // Official Meta Graph API Permissions for Facebook Pages
+      const scopes = [
+        'instagram_basic',
+        'instagram_content_publish',
+        'instagram_manage_insights',
+        'pages_show_list',
+        'pages_read_engagement',
+        'public_profile',
+      ].join(',');
+
+      authUrl = `https://www.facebook.com/v21.0/dialog/oauth?client_id=${clientId}&redirect_uri=${encodeURIComponent(
+        redirectUri
+      )}&state=${state}&scope=${encodeURIComponent(scopes)}&response_type=code`;
+      cookieStateName = 'oauth_state_meta';
       break;
     }
 
@@ -36,6 +89,7 @@ export async function GET(
       const scopes = encodeURIComponent('tweet.read tweet.write users.read offline.access');
       const codeChallenge = crypto.randomBytes(32).toString('base64url');
       authUrl = `https://twitter.com/i/oauth2/authorize?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scopes}&state=${state}&code_challenge=${codeChallenge}&code_challenge_method=S256`;
+      cookieStateName = 'oauth_state_twitter';
       break;
     }
 
@@ -49,6 +103,7 @@ export async function GET(
         'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly'
       );
       authUrl = `https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scopes}&state=${state}&access_type=offline&prompt=consent`;
+      cookieStateName = 'oauth_state_google';
       break;
     }
 
@@ -60,6 +115,7 @@ export async function GET(
       const redirectUri = encodeURIComponent(`${baseUrl}/api/auth/callback/tiktok`);
       const scopes = encodeURIComponent('video.upload,video.publish,user.info.basic');
       authUrl = `https://www.tiktok.com/v2/auth/authorize/?client_key=${clientKey}&scope=${scopes}&response_type=code&redirect_uri=${redirectUri}&state=${state}`;
+      cookieStateName = 'oauth_state_tiktok';
       break;
     }
 
@@ -71,6 +127,7 @@ export async function GET(
       const redirectUri = encodeURIComponent(`${baseUrl}/api/auth/callback/linkedin`);
       const scopes = encodeURIComponent('w_member_social r_organization_social w_organization_social');
       authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&state=${state}&scope=${scopes}`;
+      cookieStateName = 'oauth_state_linkedin';
       break;
     }
 
@@ -82,6 +139,7 @@ export async function GET(
       const redirectUri = encodeURIComponent(`${baseUrl}/api/auth/callback/pinterest`);
       const scopes = encodeURIComponent('boards:read,pins:read,pins:write');
       authUrl = `https://www.pinterest.com/oauth/?consumer_id=${appId}&redirect_uri=${redirectUri}&response_type=code&scope=${scopes}&state=${state}`;
+      cookieStateName = 'oauth_state_pinterest';
       break;
     }
 
@@ -89,5 +147,15 @@ export async function GET(
       return NextResponse.redirect(`${baseUrl}/dashboard/accounts?error=unsupported_platform`);
   }
 
-  return NextResponse.redirect(authUrl);
+  const response = NextResponse.redirect(authUrl);
+  if (cookieStateName) {
+    response.cookies.set(cookieStateName, state, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 600, // 10 minutes
+    });
+  }
+
+  return response;
 }

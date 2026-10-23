@@ -45,6 +45,10 @@ export interface Profile {
   preferred_timezone: string;
   preferred_language: string;
   onboarding_completed: boolean;
+  creator_type?: string | null;
+  current_workflows?: string[] | null;
+  account_count?: string | null;
+  target_platforms?: string[] | null;
   created_at: string;
   updated_at: string;
 }
