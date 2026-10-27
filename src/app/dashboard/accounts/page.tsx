@@ -76,14 +76,18 @@ function ConnectedAccountsContent() {
     const error = searchParams.get('error');
     const message = searchParams.get('message');
 
-    if (connected === 'instagram') {
-      const accountName = searchParams.get('account_name') || 'Instagram Account';
-      const rawHandle = searchParams.get('account_handle') || '@instagram';
+    if (connected === 'instagram' || connected === 'youtube') {
+      const platformKey = connected as SocialPlatform;
+      const isInstagram = connected === 'instagram';
+      const defaultName = isInstagram ? 'Instagram Account' : 'YouTube Channel';
+      const defaultHandle = isInstagram ? '@instagram' : '@youtube';
+      const accountName = searchParams.get('account_name') || defaultName;
+      const rawHandle = searchParams.get('account_handle') || defaultHandle;
       const accountHandle = rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`;
       const avatar = searchParams.get('avatar') || '';
-      const accountId = searchParams.get('account_id') || `ig-${Date.now()}`;
+      const accountId = searchParams.get('account_id') || `${connected}-${Date.now()}`;
 
-      connectAccount('instagram', {
+      connectAccount(platformKey, {
         account_name: accountName,
         account_handle: accountHandle,
         profile_picture_url: avatar || undefined,
@@ -92,8 +96,10 @@ function ConnectedAccountsContent() {
         status: 'connected',
       });
 
-      setOauthBannerSuccess(`Successfully authorized Instagram account ${accountHandle} via Meta OAuth.`);
-      addToast('success', 'Instagram Account Connected!', `Linked ${accountHandle} successfully.`);
+      const providerLabel = isInstagram ? 'Meta / Instagram' : 'Google / YouTube';
+      const toastTitle = isInstagram ? 'Instagram Account Connected!' : 'YouTube Channel Connected!';
+      setOauthBannerSuccess(`Successfully authorized ${accountName} (${accountHandle}) via ${providerLabel} OAuth.`);
+      addToast('success', toastTitle, `Linked ${accountHandle} successfully.`);
       window.history.replaceState({}, '', '/dashboard/accounts');
     } else if (error) {
       const decodedMessage = message ? decodeURIComponent(message) : 'Meta OAuth authorization was not completed.';
@@ -341,11 +347,17 @@ function ConnectedAccountsContent() {
                     <Info className="h-3 w-3" /> Info
                   </button>
 
-                  {isInstagram ? (
+                  {cfg.oauthUrl ? (
                     <a
-                      href="/api/auth/instagram"
-                      className="px-3 py-1 rounded-lg bg-[#2E7D5B] hover:bg-[#25684A] text-white font-semibold text-xs transition flex items-center gap-1 shadow-xs"
-                      title="Connect with Instagram via Meta OAuth"
+                      href={cfg.oauthUrl}
+                      className={`px-3 py-1 rounded-lg text-white font-semibold text-xs transition flex items-center gap-1 shadow-xs ${
+                        isInstagram
+                          ? 'bg-[#2E7D5B] hover:bg-[#25684A]'
+                          : cfg.platform === 'youtube'
+                          ? 'bg-[#FF0000] hover:bg-[#CC0000]'
+                          : 'bg-slate-800 hover:bg-slate-700'
+                      }`}
+                      title={`Connect with ${cfg.name} via official OAuth`}
                     >
                       <Plus className="h-3 w-3" /> Connect
                     </a>
@@ -460,6 +472,13 @@ function ConnectedAccountsContent() {
                     <a
                       href="/api/auth/instagram"
                       className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="h-3 w-3" /> Reconnect OAuth
+                    </a>
+                  ) : account.platform === 'youtube' ? (
+                    <a
+                      href="/api/auth/youtube"
+                      className="px-3 py-1 rounded-lg bg-[#FF0000] hover:bg-[#CC0000] text-white font-semibold text-xs transition flex items-center gap-1.5"
                     >
                       <RefreshCw className="h-3 w-3" /> Reconnect OAuth
                     </a>
@@ -586,6 +605,68 @@ function ConnectedAccountsContent() {
                   </button>
                 </form>
               </div>
+            ) : connectModalPlatform === 'youtube' ? (
+              <div className="space-y-4">
+                <div className="p-3.5 rounded-xl bg-red-50/70 border border-red-200 text-xs text-slate-700 space-y-1">
+                  <div className="font-bold text-red-900 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-red-600" />
+                    <span>Google OAuth 2.0 &amp; YouTube Data API v3</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Clicking below redirects to Google&apos;s authorization dialog to grant video publishing and channel inspection permissions.
+                  </p>
+                </div>
+
+                <a
+                  href="/api/auth/youtube"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#FF0000] hover:bg-[#CC0000] text-white font-semibold text-xs shadow-xs transition flex items-center justify-center gap-2"
+                >
+                  <YouTubeIcon className="w-4 h-4 text-white" />
+                  <span>Authorize with Google (YouTube OAuth) →</span>
+                </a>
+
+                <div className="relative flex items-center justify-center my-3">
+                  <div className="border-t border-slate-200 w-full" />
+                  <span className="bg-white px-2 text-[10px] uppercase font-bold text-slate-400 absolute">
+                    Or manual sandbox setup
+                  </span>
+                </div>
+
+                <form onSubmit={handleConfirmManualConnect} className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Channel Display Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newAccountName}
+                      onChange={(e) => setNewAccountName(e.target.value)}
+                      placeholder="e.g. Apex Marketing Studio"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#2E7D5B]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      YouTube Handle
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newAccountHandle}
+                      onChange={(e) => setNewAccountHandle(e.target.value)}
+                      placeholder="e.g. @apexmarketing"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#2E7D5B]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition"
+                  >
+                    Add to Sandbox Workspace
+                  </button>
+                </form>
+              </div>
             ) : (
               <form onSubmit={handleConfirmManualConnect} className="space-y-3">
                 <div>
@@ -662,18 +743,33 @@ function ConnectedAccountsContent() {
             </div>
 
             <div className="space-y-4 text-xs text-slate-600 leading-relaxed">
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
-                <div className="font-semibold text-slate-800">Localhost OAuth Configuration:</div>
-                <p className="text-[11px]">
-                  <strong>Redirect URI:</strong>{' '}
-                  <code className="bg-slate-200 text-slate-800 px-1 py-0.5 rounded font-mono">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="font-semibold text-slate-900 text-xs">Registered Redirect URIs:</div>
+                <div>
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                    Production Callback URI
+                  </div>
+                  <code className="block mt-0.5 bg-slate-200/80 text-slate-900 px-2 py-1 rounded font-mono text-[11px] break-all select-all">
+                    https://trendpost-ai-five.vercel.app/api/auth/callback/{selectedProviderGuide}
+                  </code>
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                    Localhost Callback URI (Development)
+                  </div>
+                  <code className="block mt-0.5 bg-slate-200/80 text-slate-900 px-2 py-1 rounded font-mono text-[11px] break-all select-all">
                     http://localhost:3000/api/auth/callback/{selectedProviderGuide}
                   </code>
-                </p>
+                </div>
+                {selectedProviderGuide === 'youtube' && (
+                  <p className="text-[11px] text-slate-600 pt-1 border-t border-slate-200">
+                    💡 <strong>Google Cloud Console Note:</strong> Add both <code className="bg-slate-200 px-1 py-0.5 rounded font-mono text-[10px]">https://trendpost-ai-five.vercel.app/api/auth/callback/youtube</code> and <code className="bg-slate-200 px-1 py-0.5 rounded font-mono text-[10px]">https://trendpost-ai-five.vercel.app/api/auth/callback/google</code> under Authorized redirect URIs. Ensure <strong>YouTube Data API v3</strong> is enabled in API &amp; Services.
+                  </p>
+                )}
                 {selectedProviderGuide === 'instagram' && (
-                  <p className="text-[11px]">
+                  <p className="text-[11px] text-slate-600 pt-1 border-t border-slate-200">
                     <strong>Meta App ID:</strong>{' '}
-                    <code className="bg-slate-200 text-slate-800 px-1 py-0.5 rounded font-mono">
+                    <code className="bg-slate-200 text-slate-900 px-1.5 py-0.5 rounded font-mono">
                       1819363402711358
                     </code>
                   </p>
@@ -696,7 +792,7 @@ function ConnectedAccountsContent() {
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                 <a
                   href={providerConfigs.find((p) => p.platform === selectedProviderGuide)?.docsUrl}
                   target="_blank"
@@ -709,9 +805,18 @@ function ConnectedAccountsContent() {
                 {selectedProviderGuide === 'instagram' && (
                   <a
                     href="/api/auth/instagram"
-                    className="px-3 py-1.5 rounded-lg bg-[#2E7D5B] text-white font-semibold text-xs hover:bg-[#25684A] transition"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#2E7D5B] text-white font-semibold text-xs hover:bg-[#25684A] transition flex items-center gap-1.5 shadow-xs"
                   >
-                    Launch Instagram OAuth
+                    <span>Launch Instagram OAuth →</span>
+                  </a>
+                )}
+                {selectedProviderGuide === 'youtube' && (
+                  <a
+                    href="/api/auth/youtube"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#FF0000] text-white font-semibold text-xs hover:bg-[#CC0000] transition flex items-center gap-1.5 shadow-xs"
+                  >
+                    <YouTubeIcon className="w-3.5 h-3.5 text-white" />
+                    <span>Launch YouTube OAuth →</span>
                   </a>
                 )}
               </div>

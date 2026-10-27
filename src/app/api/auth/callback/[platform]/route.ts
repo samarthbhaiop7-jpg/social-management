@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { encryptToken } from '@/lib/crypto';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
+import { resolveBaseUrl } from '@/lib/utils';
 
 export async function GET(
   request: NextRequest,
@@ -12,7 +13,7 @@ export async function GET(
   const error = searchParams.get('error');
   const errorReason = searchParams.get('error_reason');
   const errorDescription = searchParams.get('error_description');
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl = resolveBaseUrl(request);
 
   // 1. Handle error responses returned by OAuth provider
   if (error || errorDescription || errorReason) {
@@ -476,12 +477,196 @@ export async function GET(
     }
 
     // -------------------------------------------------------------
+    // GOOGLE / YOUTUBE OAUTH 2.0 FLOW
+    // -------------------------------------------------------------
+    if (platform === 'google' || platform === 'youtube') {
+      const clientId = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID;
+      const clientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.YOUTUBE_CLIENT_SECRET;
+
+      // Determine redirect URI matching authorization request
+      const defaultRedirect = `${baseUrl}/api/auth/callback/${platform === 'youtube' ? 'youtube' : 'google'}`;
+      const rawRedirect =
+        process.env.GOOGLE_REDIRECT_URI ||
+        process.env.YOUTUBE_REDIRECT_URI ||
+        defaultRedirect;
+      const redirectUri = rawRedirect.trim().replace(/\/+$/, '');
+
+      if (!clientId || !clientSecret) {
+        return NextResponse.redirect(
+          `${baseUrl}/dashboard/accounts?error=missing_google_credentials&message=${encodeURIComponent(
+            'GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is not configured in .env.local.'
+          )}`
+        );
+      }
+
+      // Step A: Exchange authorization code for Google access token & refresh token
+      const tokenParams = new URLSearchParams();
+      tokenParams.append('code', code);
+      tokenParams.append('client_id', clientId);
+      tokenParams.append('client_secret', clientSecret);
+      tokenParams.append('redirect_uri', redirectUri);
+      tokenParams.append('grant_type', 'authorization_code');
+
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: tokenParams.toString(),
+      });
+      const tokenData = await tokenRes.json();
+
+      if (!tokenRes.ok || !tokenData.access_token) {
+        console.error('Google OAuth Token Exchange Failed:', tokenData);
+        const errMsg =
+          tokenData?.error_description ||
+          tokenData?.error ||
+          'Failed to exchange authorization code with Google.';
+        return NextResponse.redirect(
+          `${baseUrl}/dashboard/accounts?error=token_exchange_failed&message=${encodeURIComponent(errMsg)}`
+        );
+      }
+
+      const accessToken = tokenData.access_token;
+      const refreshToken = tokenData.refresh_token || '';
+      const tokenExpiresIn = tokenData.expires_in || 3600;
+
+      let channelId = '';
+      let channelTitle = '';
+      let channelHandle = '';
+      let channelAvatar = '';
+      let subscriberCount = 0;
+
+      // Step B: Fetch YouTube Channel Profile via YouTube Data API v3
+      try {
+        const ytRes = await fetch(
+          'https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true',
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              Accept: 'application/json',
+            },
+          }
+        );
+        const ytData = await ytRes.json();
+
+        if (ytRes.ok && ytData?.items && ytData.items.length > 0) {
+          const item = ytData.items[0];
+          channelId = item.id;
+          channelTitle = item.snippet?.title || 'YouTube Channel';
+          channelHandle = item.snippet?.customUrl || `@${channelTitle.replace(/\s+/g, '').toLowerCase()}`;
+          channelAvatar =
+            item.snippet?.thumbnails?.medium?.url ||
+            item.snippet?.thumbnails?.default?.url ||
+            '';
+          subscriberCount = parseInt(item.statistics?.subscriberCount || '0', 10);
+        }
+      } catch (ytErr) {
+        console.warn('YouTube channel lookup warning:', ytErr);
+      }
+
+      // Step C: Fallback to Google User Profile if no YouTube Channel is found
+      if (!channelId) {
+        try {
+          const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              Accept: 'application/json',
+            },
+          });
+          const userData = await userRes.json();
+
+          if (userRes.ok && userData?.id) {
+            channelId = userData.id;
+            channelTitle = userData.name || userData.email || 'Google User';
+            channelHandle = userData.email ? `@${userData.email.split('@')[0]}` : '@youtube';
+            channelAvatar = userData.picture || '';
+          }
+        } catch (userErr) {
+          console.warn('Google userinfo fallback failed:', userErr);
+        }
+      }
+
+      if (!channelId) {
+        return NextResponse.redirect(
+          `${baseUrl}/dashboard/accounts?error=no_youtube_channel&message=${encodeURIComponent(
+            'Authorized with Google, but could not retrieve your YouTube channel details. Ensure YouTube Data API v3 is enabled in Google Cloud Console.'
+          )}`
+        );
+      }
+
+      // Step D: Securely encrypt the tokens at rest using AES-256-GCM
+      const encryptedAccessToken = encryptToken(accessToken);
+      const encryptedRefreshToken = refreshToken ? encryptToken(refreshToken) : '';
+
+      // Step E: Persist to Supabase if configured
+      const supabase = getSupabaseServerClient();
+      if (supabase) {
+        try {
+          const { data: savedAccount, error: dbError } = await supabase
+            .from('social_accounts')
+            .upsert(
+              {
+                platform: 'youtube',
+                platform_account_id: channelId,
+                account_name: channelTitle,
+                account_handle: channelHandle.startsWith('@') ? channelHandle : `@${channelHandle}`,
+                profile_picture_url: channelAvatar,
+                status: 'connected',
+                token_expires_at: new Date(Date.now() + tokenExpiresIn * 1000).toISOString(),
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'platform,platform_account_id' }
+            )
+            .select()
+            .single();
+
+          if (savedAccount && !dbError) {
+            await supabase.from('social_account_tokens').upsert(
+              {
+                account_id: savedAccount.id,
+                encrypted_access_token: encryptedAccessToken,
+                encrypted_refresh_token: encryptedRefreshToken || undefined,
+                token_type: 'bearer',
+                updated_at: new Date().toISOString(),
+              },
+              { onConflict: 'account_id' }
+            );
+          }
+        } catch (dbErr) {
+          console.warn('Database save warning (sandbox mode):', dbErr);
+        }
+      }
+
+      // Step F: Set HTTP cookie for immediate UI reactivity
+      const formattedHandle = channelHandle.startsWith('@') ? channelHandle : `@${channelHandle}`;
+      const response = NextResponse.redirect(
+        `${baseUrl}/dashboard/accounts?connected=youtube&account_name=${encodeURIComponent(
+          channelTitle
+        )}&account_handle=${encodeURIComponent(formattedHandle)}&avatar=${encodeURIComponent(
+          channelAvatar
+        )}&account_id=${encodeURIComponent(channelId)}&followers=${subscriberCount}`
+      );
+
+      response.cookies.set(
+        'trendpost_connected_account',
+        JSON.stringify({
+          platform: 'youtube',
+          account_name: channelTitle,
+          account_handle: formattedHandle,
+          profile_picture_url: channelAvatar,
+          platform_account_id: channelId,
+          followers_count: subscriberCount,
+          status: 'connected',
+        }),
+        { path: '/', maxAge: 120 }
+      );
+
+      return response;
+    }
+
+    // -------------------------------------------------------------
     // GENERIC FALLBACK FOR OTHER PLATFORMS
     // -------------------------------------------------------------
-    const mockToken = `oauth_token_${platform}_${Date.now()}`;
-    const encryptedToken = encryptToken(mockToken);
-
-    return NextResponse.redirect(`${baseUrl}/dashboard/accounts?connected=${platform}`);
+    return NextResponse.redirect(`${baseUrl}/dashboard/accounts?error=unsupported_platform`);
   } catch (err: unknown) {
     console.error(`OAuth callback error for ${platform}:`, err);
     const msg = err instanceof Error ? err.message : 'token_exchange_failed';

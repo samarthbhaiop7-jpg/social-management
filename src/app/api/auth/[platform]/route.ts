@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { resolveBaseUrl } from '@/lib/utils';
 
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ platform: string }> }
 ) {
   const { platform } = await context.params;
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl = resolveBaseUrl(request);
   const state = crypto.randomBytes(16).toString('hex');
 
   // Map platform to official OAuth authorization URLs
@@ -94,16 +95,38 @@ export async function GET(
       break;
     }
 
+    case 'google':
     case 'youtube': {
-      const clientId = process.env.GOOGLE_CLIENT_ID;
+      const clientId = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID;
       if (!clientId) {
-        return NextResponse.redirect(`${baseUrl}/dashboard/accounts?error=missing_google_credentials`);
+        return NextResponse.redirect(
+          `${baseUrl}/dashboard/accounts?error=missing_google_credentials&message=${encodeURIComponent(
+            'GOOGLE_CLIENT_ID is not configured. Please add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your environment variables.'
+          )}`
+        );
       }
-      const redirectUri = encodeURIComponent(`${baseUrl}/api/auth/callback/google`);
-      const scopes = encodeURIComponent(
-        'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly'
-      );
-      authUrl = `https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scopes}&state=${state}&access_type=offline&prompt=consent`;
+
+      // Canonical redirect URI (defaults to /api/auth/callback/youtube for youtube, /api/auth/callback/google for google)
+      const defaultRedirect = `${baseUrl}/api/auth/callback/${platform === 'youtube' ? 'youtube' : 'google'}`;
+      const rawRedirect =
+        process.env.GOOGLE_REDIRECT_URI ||
+        process.env.YOUTUBE_REDIRECT_URI ||
+        defaultRedirect;
+      const redirectUri = rawRedirect.trim().replace(/\/+$/, '');
+
+      // Scopes: YouTube upload, channel inspection, and Google User profile
+      const scopes = [
+        'https://www.googleapis.com/auth/youtube.upload',
+        'https://www.googleapis.com/auth/youtube.readonly',
+        'https://www.googleapis.com/auth/userinfo.profile',
+        'https://www.googleapis.com/auth/userinfo.email',
+      ].join(' ');
+
+      authUrl = `https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=${encodeURIComponent(
+        clientId
+      )}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(
+        scopes
+      )}&state=${state}&access_type=offline&prompt=consent&include_granted_scopes=true`;
       cookieStateName = 'oauth_state_google';
       break;
     }
