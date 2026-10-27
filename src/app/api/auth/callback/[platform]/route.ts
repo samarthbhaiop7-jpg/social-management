@@ -480,21 +480,24 @@ export async function GET(
     // GOOGLE / YOUTUBE OAUTH 2.0 FLOW
     // -------------------------------------------------------------
     if (platform === 'google' || platform === 'youtube') {
-      const clientId = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID;
-      const clientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.YOUTUBE_CLIENT_SECRET;
+      const isYouTube = platform === 'youtube';
+      const clientId = isYouTube
+        ? (process.env.YOUTUBE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID)
+        : (process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID);
+      const clientSecret = isYouTube
+        ? (process.env.YOUTUBE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET)
+        : (process.env.GOOGLE_CLIENT_SECRET || process.env.YOUTUBE_CLIENT_SECRET);
 
-      // Determine redirect URI matching authorization request
-      const defaultRedirect = `${baseUrl}/api/auth/callback/${platform === 'youtube' ? 'youtube' : 'google'}`;
-      const rawRedirect =
-        process.env.GOOGLE_REDIRECT_URI ||
-        process.env.YOUTUBE_REDIRECT_URI ||
-        defaultRedirect;
+      // Exact platform-specific redirect URI matching the authorization request (never share Google redirect URI with YouTube callback)
+      const rawRedirect = isYouTube
+        ? (process.env.YOUTUBE_REDIRECT_URI || `${baseUrl}/api/auth/callback/youtube`)
+        : (process.env.GOOGLE_REDIRECT_URI || `${baseUrl}/api/auth/callback/google`);
       const redirectUri = rawRedirect.trim().replace(/\/+$/, '');
 
       if (!clientId || !clientSecret) {
         return NextResponse.redirect(
           `${baseUrl}/dashboard/accounts?error=missing_google_credentials&message=${encodeURIComponent(
-            'GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is not configured in .env.local.'
+            'GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is not configured in environment variables.'
           )}`
         );
       }

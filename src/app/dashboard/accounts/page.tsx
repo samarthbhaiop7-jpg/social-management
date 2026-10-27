@@ -744,26 +744,28 @@ function ConnectedAccountsContent() {
 
             <div className="space-y-4 text-xs text-slate-600 leading-relaxed">
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-                <div className="font-semibold text-slate-900 text-xs">Registered Redirect URIs:</div>
+                <div className="font-semibold text-slate-900 text-xs">Registered Production Redirect URI:</div>
                 <div>
                   <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    Production Callback URI
+                    Authorized Redirect URI
                   </div>
-                  <code className="block mt-0.5 bg-slate-200/80 text-slate-900 px-2 py-1 rounded font-mono text-[11px] break-all select-all">
+                  <code className="block mt-0.5 bg-slate-200/80 text-slate-900 px-2 py-1.5 rounded font-mono text-[11px] break-all select-all font-semibold">
                     https://trendpost-ai-five.vercel.app/api/auth/callback/{selectedProviderGuide}
                   </code>
                 </div>
-                <div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    Localhost Callback URI (Development)
+                {typeof window !== 'undefined' && window.location.hostname === 'localhost' && (
+                  <div>
+                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                      Local Development URI
+                    </div>
+                    <code className="block mt-0.5 bg-slate-200/80 text-slate-900 px-2 py-1 rounded font-mono text-[11px] break-all select-all">
+                      http://localhost:3000/api/auth/callback/{selectedProviderGuide}
+                    </code>
                   </div>
-                  <code className="block mt-0.5 bg-slate-200/80 text-slate-900 px-2 py-1 rounded font-mono text-[11px] break-all select-all">
-                    http://localhost:3000/api/auth/callback/{selectedProviderGuide}
-                  </code>
-                </div>
+                )}
                 {selectedProviderGuide === 'youtube' && (
                   <p className="text-[11px] text-slate-600 pt-1 border-t border-slate-200">
-                    💡 <strong>Google Cloud Console Note:</strong> Add both <code className="bg-slate-200 px-1 py-0.5 rounded font-mono text-[10px]">https://trendpost-ai-five.vercel.app/api/auth/callback/youtube</code> and <code className="bg-slate-200 px-1 py-0.5 rounded font-mono text-[10px]">https://trendpost-ai-five.vercel.app/api/auth/callback/google</code> under Authorized redirect URIs. Ensure <strong>YouTube Data API v3</strong> is enabled in API &amp; Services.
+                    💡 <strong>Google Cloud Console:</strong> In your OAuth 2.0 Web Client, add <code className="bg-slate-200 text-slate-900 px-1 py-0.5 rounded font-mono text-[10px] select-all">https://trendpost-ai-five.vercel.app/api/auth/callback/youtube</code> under <strong>Authorized redirect URIs</strong>. Also ensure <strong>YouTube Data API v3</strong> is enabled in API &amp; Services.
                   </p>
                 )}
                 {selectedProviderGuide === 'instagram' && (

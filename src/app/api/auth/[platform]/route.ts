@@ -97,7 +97,11 @@ export async function GET(
 
     case 'google':
     case 'youtube': {
-      const clientId = process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID;
+      const isYouTube = platform === 'youtube';
+      const clientId = isYouTube
+        ? (process.env.YOUTUBE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID)
+        : (process.env.GOOGLE_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID);
+
       if (!clientId) {
         return NextResponse.redirect(
           `${baseUrl}/dashboard/accounts?error=missing_google_credentials&message=${encodeURIComponent(
@@ -106,12 +110,10 @@ export async function GET(
         );
       }
 
-      // Canonical redirect URI (defaults to /api/auth/callback/youtube for youtube, /api/auth/callback/google for google)
-      const defaultRedirect = `${baseUrl}/api/auth/callback/${platform === 'youtube' ? 'youtube' : 'google'}`;
-      const rawRedirect =
-        process.env.GOOGLE_REDIRECT_URI ||
-        process.env.YOUTUBE_REDIRECT_URI ||
-        defaultRedirect;
+      // Exact platform-specific redirect URI (never share Google redirect URI with YouTube callback)
+      const rawRedirect = isYouTube
+        ? (process.env.YOUTUBE_REDIRECT_URI || `${baseUrl}/api/auth/callback/youtube`)
+        : (process.env.GOOGLE_REDIRECT_URI || `${baseUrl}/api/auth/callback/google`);
       const redirectUri = rawRedirect.trim().replace(/\/+$/, '');
 
       // Scopes: YouTube upload, channel inspection, and Google User profile
